@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>FaceIt add-ons</title>
+<meta name="description" content="Download the newest FaceIt magnifier and FaceIt Forecast Info +++ for Edge and Firefox.">
+<style>
+  :root { color-scheme: dark; --orange: #ff5500; --soft: #c9c4c0; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: #121110; color: #f4f1ee; font: 17px/1.55 system-ui, "Segoe UI", sans-serif; }
+  #scene { position: fixed; inset: 0; z-index: -1; }
+  header, main, footer { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  header { display: flex; flex-direction: column; justify-content: center; min-height: 62vh; padding-top: 48px; padding-bottom: 48px; }
+  h1 { margin: 0 0 12px; font-size: clamp(38px, 7vw, 68px); line-height: 1.05; }
+  h2 { margin: 0; font-size: 28px; line-height: 1.2; }
+  h3 { margin: 28px 0 8px; font-size: 19px; }
+  p { max-width: 62ch; margin: 0 0 14px; }
+  header p { font-size: 20px; }
+  .themes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  button, .download { min-height: 44px; padding: 9px 16px; border: 1px solid #6a635d; border-radius: 8px; background: rgba(18, 17, 16, 0.8); color: inherit; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--orange); background: #5a2208; }
+  .addon, .guide { margin-bottom: 24px; padding: clamp(20px, 4vw, 40px); border-radius: 16px; background: rgba(32, 29, 27, 0.94); }
+  .addon { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
+  .version { color: var(--soft); }
+  .downloads { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+  .download { display: inline-block; font-weight: 600; text-decoration: none; }
+  .download.main { border-color: var(--orange); background: var(--orange); color: #1a0a02; }
+  img { display: block; width: 100%; height: auto; border-radius: 10px; }
+  ul, ol { max-width: 66ch; margin: 0; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  .guide { columns: 2 340px; column-gap: 48px; }
+  .guide section { break-inside: avoid; }
+  .guide h3 { margin-top: 0; }
+  .guide section { margin-bottom: 24px; }
+  code { padding: 1px 6px; border-radius: 4px; background: #3a3531; overflow-wrap: anywhere; }
+  footer { padding-top: 8px; padding-bottom: 40px; color: var(--soft); font-size: 15px; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  @media (max-width: 760px) { .addon { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <header>
+    <h1>Make FACEIT yours</h1>
+    <p>Two free add-ons for Edge and Firefox. The burning village behind this text is the theme for Inferno. Try the others:</p>
+    <div class="themes" id="themes" role="group" aria-label="Themes"></div>
+  </header>
+
+  <main>
+    <article class="addon">
+      <div>
+        <h2>FaceIt magnifier</h2>
+        <p class="version" data-version="magnifier">Newest version</p>
+        <ul>
+          <li>A theme and a sound for every map, shown in its match room</li>
+          <li>They react when a match is found, won or lost</li>
+          <li>Counter-Strike music kits as your match found sound</li>
+          <li>Hides ads, and changes FACEIT's color</li>
+        </ul>
+        <div class="downloads">
+          <a class="download main" href="downloads/faceit-magnifier-edge.zip" download>Download for Edge</a>
+          <a class="download" href="downloads/faceit-magnifier-firefox.zip" download>Firefox</a>
+        </div>
+      </div>
+      <img src="themes.jpg" width="1440" height="1215" alt="Six map themes: Dust 2, Mirage, Train, Ancient, Anubis and Overpass">
+    </article>
+
+    <article class="addon">
+      <div>
+        <h2>FaceIt Forecast Info +++</h2>
+        <p class="version" data-version="forecast">Newest version</p>
+        <ul>
+          <li>Your team's chance to win on every map</li>
+          <li>Which maps to keep and which to ban</li>
+          <li>A session card to post after you play</li>
+          <li>How much sleep you play best on</li>
+        </ul>
+        <p style="margin-top: 14px">You also need the FACEIT Forecast extension.</p>
+        <div class="downloads">
+          <a class="download main" href="downloads/faceit-forecast-info-edge.zip" download>Download for Edge</a>
+          <a class="download" href="downloads/faceit-forecast-info-firefox.zip" download>Firefox</a>
+        </div>
+      </div>
+      <img src="session-card.png" width="1200" height="630" alt="A session card with 4 wins, 1 loss and 71 Elo gained. The matches are made up.">
+    </article>
+
+    <div class="guide">
+      <section>
+        <h3>Update in Edge</h3>
+        <ol>
+          <li>Download the new zip.</li>
+          <li>Right-click it, choose Extract All, and pick <b>the same folder you used before</b>. Replace the files when Windows asks.</li>
+          <li>Open <code>edge://extensions</code> and click Reload on the add-on.</li>
+          <li>Refresh FACEIT.</li>
+        </ol>
+        <p style="margin-top: 10px">With a new folder, Edge sees a new add-on and your settings start over.</p>
+      </section>
+      <section>
+        <h3>Install in Edge for the first time</h3>
+        <ol>
+          <li>Download the zip and extract it to a folder you will keep.</li>
+          <li>Open <code>edge://extensions</code> and turn on Developer mode.</li>
+          <li>Click Load unpacked and choose that folder.</li>
+          <li>Refresh FACEIT.</li>
+        </ol>
+      </section>
+      <section>
+        <h3>Firefox</h3>
+        <ol>
+          <li>Download the zip. You don't have to extract it.</li>
+          <li>Open <code>about:debugging#/runtime/this-firefox</code>.</li>
+          <li>Click Load Temporary Add-on and choose the zip.</li>
+        </ol>
+        <p style="margin-top: 10px">Firefox removes it when you close the browser, so you have to load it again next time.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>Unofficial, made by a player. Not affiliated with FACEIT or FACEIT Forecast.</footer>
+
+  <script>globalThis.faceitBg = {};</script>
+  <script src="themes.js"></script>
+  <script src="paint.js"></script>
+  <script src="maps.js"></script>
+  <script src="snow.js"></script>
+  <script>
+  {
+    const THEMES = {
+      dust2: 'Dust 2', mirage: 'Mirage', inferno: 'Inferno', reactor: 'Nuke', overpass: 'Overpass', train: 'Train', vertigo: 'Vertigo',
+      ancient: 'Ancient', anubis: 'Anubis', cache: 'Cache', snow: 'Snow', storm: 'Thunderstorm', space: 'Space', aurora: 'Northern lights',
+    };
+    const canvas = document.getElementById('scene');
+    const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let stop = null;
+
+    function show(theme) {
+      stop?.();
+      stop = faceitBg.playScene(canvas, theme, 1);
+      if (isStill) setTimeout(stop, 1500); // a picture instead of an animation
+      for (const button of document.getElementById('themes').children) button.setAttribute('aria-pressed', button.dataset.theme === theme);
+    }
+
+    document.getElementById('themes').append(...Object.entries(THEMES).map(([theme, name]) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+      button.dataset.theme = theme;
+      button.addEventListener('click', () => show(theme));
+      return button;
+    }));
+    show('inferno');
+
+    fetch('versions.json', { cache: 'no-cache' }).then(response => response.json()).then(versions => {
+      for (const line of document.querySelectorAll('[data-version]')) line.textContent = `Version ${versions[line.dataset.version]}`;
+    }).catch(() => {}); // the downloads work without it
+  }
+  </script>
+</body>
+</html>
