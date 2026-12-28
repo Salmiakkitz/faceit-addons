@@ -1,0 +1,22 @@
+{
+    "addons":  {
+                   "faceit-magnifier@addon.example":  {
+                                                          "updates":  [
+                                                                          {
+                                                                              "version":  "2.9.0",
+                                                                              "update_link":  "https://salmiakkitz.github.io/faceit-addons/faceit-magnifier-firefox.xpi",
+                                                                              "update_hash":  "sha256:133e72fc17cff6def49c70d9023d10c1e7ee067640c6d01d61270f9f959ee6cc"
+                                                                          }
+                                                                      ]
+                                                      },
+                   "faceit-forecast-info@addon.example":  {
+                                                              "updates":  [
+                                                                              {
+                                                                                  "version":  "3.1.0",
+                                                                                  "update_link":  "https://salmiakkitz.github.io/faceit-addons/faceit-forecast-info-firefox.xpi",
+                                                                                  "update_hash":  "sha256:58f4246c5030b95937510bb8eff21a28c042746c684ab2937fee9563dfaf3064"
+                                                                              }
+                                                                          ]
+                                                          }
+               }
+}
