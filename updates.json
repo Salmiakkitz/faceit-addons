@@ -3,18 +3,18 @@
                    "faceit-magnifier@addon.example":  {
                                                           "updates":  [
                                                                           {
-                                                                              "version":  "3.3.1",
+                                                                              "version":  "3.3.3",
                                                                               "update_link":  "https://salmiakkitz.github.io/faceit-addons/faceit-magnifier-firefox.xpi",
-                                                                              "update_hash":  "sha256:6a93e5535d989b9249636b487195220bbd9fb22e2c03ed90d0ca76a82de6ab8c"
+                                                                              "update_hash":  "sha256:ec104180362b286db7658d4b1a4c6231489730d50cb04356398f3102dcd2a7f9"
                                                                           }
                                                                       ]
                                                       },
                    "faceit-forecast-info@addon.example":  {
                                                               "updates":  [
                                                                               {
-                                                                                  "version":  "3.4.0",
+                                                                                  "version":  "3.4.1",
                                                                                   "update_link":  "https://salmiakkitz.github.io/faceit-addons/faceit-forecast-info-firefox.xpi",
-                                                                                  "update_hash":  "sha256:094fe2b9a308482e79eeac7f8658f6cf6735df16344e7d40301e672083f7878a"
+                                                                                  "update_hash":  "sha256:725bd7e80221b94ff0d5a5d9eb9a8468621631d31e44a8dbc7a5805988766de4"
                                                                               }
                                                                           ]
                                                           }

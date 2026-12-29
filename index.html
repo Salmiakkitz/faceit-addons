@@ -22,6 +22,8 @@
   body { margin: 0; background: #0e0d0d; color: #fff; font: 17px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
   #scene, #scene2 { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; }
   #scene2 { opacity: 0.6; pointer-events: none; }
+  /* In a tall window the maps reach up behind the text. */
+  @media (max-aspect-ratio: 3/2) { #scene { opacity: 0.45; } #scene2 { opacity: 0.3; } }
   a { color: inherit; }
   h1, h2, h3 { margin: 0; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; line-height: 1.08; text-wrap: balance; }
   h1 { font-size: clamp(42px, 7.2vw, 88px); font-weight: 700; letter-spacing: -0.03em; }
@@ -177,7 +179,7 @@
         <ul>
           <li>A theme and a sound for every map, shown in its match room</li>
           <li>They react to your matches, move out of your mouse's way, and have things to click</li>
-          <li>25 achievements, some of them secret, and a new challenge every week</li>
+          <li>52 achievements, some of them secret, and a new challenge every week</li>
           <li>Counter-Strike music kits as your match found sound</li>
           <li>Hides ads, and changes FACEIT's color</li>
         </ul>
@@ -223,23 +225,24 @@
       <h2>What's new</h2>
       <div class="steps">
         <div>
-          <h3>FaceIt magnifier 3.3.1</h3>
+          <h3>FaceIt magnifier 3.3.3</h3>
           <ul>
-            <li>Smoke, snow and sand move out of your mouse's way, and you can ring the bell or chase the chickens on Inferno</li>
-            <li>A Beta tester medal for everyone who has this version. You can't get it in later ones</li>
-            <li>25 achievements to show on your FACEIT profile. Eight are secret, some go from bronze to gold, and three unlock a theme</li>
-            <li>A new challenge every week</li>
-            <li>A short code to share your theme with a friend</li>
-            <li>Auto accept, off by default. FACEIT's terms don't allow unauthorised software, so it's at your own risk</li>
-            <li>A match intro with the map and both teams when the map is picked</li>
-            <li>The theme follows the score: brighter when you lead, calmer when you're behind</li>
-            <li>Runs faster, and Lighter themes draw much less on slower computers</li>
-            <li>Themes keep up with the buttons while you scroll, and you can change how often they check</li>
+            <li>The match intro works again when the map is picked, with lightning for Super Matches and gold for Premium ones</li>
+            <li>27 new achievements, 52 in all. Matches you already played can count too</li>
+            <li>Pick 3 medals to show in match rooms and on the matchmaking page, and choose their size and place</li>
+            <li>If you had an achievement code in your Bio, copy the new one once. The old one stopped working</li>
+            <li>A Previews tab in the menu to try every theme, intro and effect</li>
+            <li>Map themes that fit 4:3 and upright screens</li>
+            <li>With two map themes, one no longer shines through the other's buildings</li>
+            <li>FACEIT's color changes in more places, also when you hover</li>
+            <li>Wins are celebrated even if you leave the match room early</li>
+            <li>You can still get the Beta tester medal, until version 3.4.0</li>
           </ul>
         </div>
         <div>
-          <h3>FaceIt Forecast Info +++ 3.4.0</h3>
+          <h3>FaceIt Forecast Info +++ 3.4.1</h3>
           <ul>
+            <li>Works with the magnifier's Beating the impossible achievement: win a map you had a 10% chance on</li>
             <li>A card for your whole month or year, with your best map, best teammate and biggest win</li>
             <li>A rival: pick a friend and see who won more Elo this week</li>
             <li>How you play right after a win and right after a loss</li>
@@ -306,7 +309,7 @@
           <label>Your comment<textarea id="commentText" required></textarea></label>
           <button id="sendComment" class="download main" type="submit">Send comment</button>
           <p id="commentMessage" role="status"></p>
-          <p class="small">Your name and comment are saved in a Google Form, and I read them before they show up here.</p>
+          <p class="small">Everyone can see your name and comment. They are saved in a Google Form, and bad words turn into asterisks.</p>
         </form>
         <ul id="commentList"></ul>
       </div>

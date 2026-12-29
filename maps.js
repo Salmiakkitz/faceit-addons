@@ -12,8 +12,56 @@
   } = faceitBg.paint;
 
   // A light sky that ends some way up, so the page above stays as it is.
-  const sky = (c, e, color, strength, high) => direct(c, e, () =>
-    box(c, fade(c, 0, 0, 0, -high, [`rgba(${color}, ${strength})`, `rgba(${color}, ${strength * 0.45})`, `rgba(${color}, 0)`]), 0, -high, e.W, high));
+  const sky = (c, e, color, strength, usual) => direct(c, e, () => {
+    const high = rowsOf(e) ? usual * 1.25 * e.H / 900 : usual;
+    box(c, fade(c, 0, 0, 0, -high, [`rgba(${color}, ${strength})`, `rgba(${color}, ${strength * 0.45})`, `rgba(${color}, 0)`]), 0, -high, e.W, high);
+  });
+
+  // ---- Windows that aren't wide: 4:3, 3:4 and 9:16 ----
+  // There is room above a map, so more of its scenery is stacked behind it, row above row, like
+  // houses up a hill. A wide window has no rows.
+
+  const ROW = 235; // from one row to the next
+  const FIRST_ROW = 330;
+
+  function rowsOf({ W, H }) {
+    const wide = W / H;
+    if (wide > 1.5) return 0;
+    return Math.max(wide > 1.05 ? 1 : wide > 0.65 ? 2 : 3, Math.min(6, Math.floor((H - 450) / 270)));
+  }
+  const windowOf = size => ({ W: size.width / unitOf(size), H: size.height / unitOf(size) });
+
+  // The ground of row i at x, and how large things are there.
+  const rowTop = (i, x) => -FIRST_ROW - i * ROW - 15 * Math.sin(x / 130 + i * 2) - 7 * Math.sin(x / 47 + i);
+  const rowScale = i => Math.max(0.42, 0.74 - i * 0.09);
+
+  // draw(t, at, i, isLast, bury) fills a row, the farthest first. at(x, paint) paints something that
+  // stands on its ground at x, and bury covers the lower edge of what is wide with ground. color is the ground, haze what the distance looks like.
+  function stack(c, e, { color, haze, sun = null }, draw) {
+    const { W } = e;
+    const rows = rowsOf(e);
+    for (let i = rows - 1; i >= 0; i--) {
+      layer(c, e, t => {
+        const ground = Array.from({ length: Math.ceil(W / 20) + 2 }, (_, n) => [n * 20, rowTop(i, n * 20)]);
+        const top = -FIRST_ROW - i * ROW;
+        const at = (x, paint) => {
+          t.save();
+          t.translate(x, rowTop(i, x) + 5);
+          t.scale(rowScale(i), rowScale(i));
+          paint(t);
+          t.restore();
+        };
+        const fill = down => color && shape(t, fade(t, 0, top - 20, 0, top + ROW, [color, '#0b0a0a']), [[0, 0], ...ground.map(([x, y]) => [x, y + down]), [W + 20, 0]]);
+        fill(0);
+        draw(t, at, i, i === rows - 1, () => fill(20));
+      }, { haze: `rgba(${haze}, ${Math.min(0.75, 0.3 + i * 0.12)})`, blur: 0.4 + i * 0.3, sun, ground: 0 });
+    }
+  }
+
+  // Calls paint(x) along a row, with a random step between the two numbers.
+  function along(W, [from, to], paint) {
+    for (let x = random(-20, 30); x < W + 20; x += random(from, to)) paint(x);
+  }
 
   // Draws in units on the page, for what moves.
   const live = (context, size, draw) => {
@@ -47,6 +95,28 @@
       const { W } = e;
       const sun = { x: 0.9, y: -760, color: '255, 216, 140', strength: 0.45, reach: 1000 };
       sky(c, e, '226, 172, 98', 0.55, 620);
+      const TOWN = ['#b08a5c', '#c19a68', '#a37d50', '#cba36c'];
+      stack(c, e, { color: '#a07c4c', haze: '128, 96, 58', sun }, (t, at, i, isLast) => {
+        along(W, [80, 150], x => at(x, () => {
+          const [wide, high] = [random(90, 170), random(90, 210)];
+          solid(t, rect(0, 30, wide, high + 30), pick(TOWN), plaster('#94683f'));
+          ledge(t, -5, -high + 9, wide + 10, 10, '#dcb983');
+          for (let a = 18; a < wide - 26; a += 42) pane(t, a, -high + 66, 18, 30);
+        }));
+        along(W, [190, 330], x => at(x, () => palm(t, 0, 20, random(170, 240))));
+        if (!isLast) return;
+        at(W * 0.42, () => { // the fort on the top
+          solid(t, rect(-170, 40, 340, 220), '#bd905a', bricks(30, 15));
+          for (let a = -170; a < 165; a += 38) solid(t, rect(a, -178, 24, 24), '#cfa56e', bricks(12, 8));
+          for (const a of [-196, 142]) {
+            solid(t, rect(a, 40, 54, 300), '#c89c64', bricks(27, 14));
+            ledge(t, a - 6, -252, 66, 11, '#e0bd88');
+          }
+          archway(t, 0, 0, 62, 104, { frame: 12, stone: '#d8b27a', inside: ['#0a0603', '#6b4a26'] });
+          disc(t, '#8f7a4e', 0, -182, 58, 62);
+          box(t, '#bd905a', -60, -182, 120, 20);
+        });
+      });
       layer(c, e, t => {
         town(t, W, 130, 260, ['#b08a5c', '#c19a68', '#a37d50']);
         round(t, rect(W * 0.3, 0, 34, 390), '#c8a472', bricks(17, 9));
@@ -179,9 +249,30 @@
       const { W } = e;
       const sun = { x: 0.52, y: -330, color: '255, 150, 80', strength: 0.5, reach: 950 };
       sky(c, e, '232, 104, 66', 0.75, 640);
+      const rows = rowsOf(e);
+      const set = rows ? FIRST_ROW + (rows - 1) * ROW + 165 : 290; // the sun, over the last row
       direct(c, e, () => {
-        glow(c, W * 0.5, -290, 330, '255, 180, 100', 0.55);
-        disc(c, fade(c, 0, -336, 0, -244, ['rgba(255, 226, 170, 0.95)', 'rgba(255, 150, 90, 0.35)']), W * 0.5, -290, 46);
+        glow(c, W * 0.5, -set, 330, '255, 180, 100', 0.55);
+        disc(c, fade(c, 0, -set - 46, 0, -set + 46, ['rgba(255, 226, 170, 0.95)', 'rgba(255, 150, 90, 0.35)']), W * 0.5, -set, 46);
+      });
+      stack(c, e, { color: '#8a5546', haze: '104, 46, 48', sun }, (t, at, i, isLast) => {
+        along(W, [90, 160], x => at(x, () => {
+          const [wide, high] = [random(100, 170), random(100, 200)];
+          solid(t, rect(0, 30, wide, high + 30), pick(['#b98766', '#c9987a', '#a8705a', '#d0a07c']), plaster('#8f5a40'));
+          ledge(t, -5, -high + 9, wide + 10, 10, '#ecc9a0');
+          const kind = Math.random();
+          if (kind < 0.35) dome(t, wide / 2, -high, wide * 0.27);
+          else if (kind < 0.6) mosaic(t, 4, -high + 32, wide - 8, 20, 10);
+          for (let a = 28; a < wide - 16; a += 46) archway(t, a, -high + 88, 20, 40, { frame: 5, stone: '#e6bf97', inside: Math.random() < 0.5 ? ['#ffe2a0', '#ffb04a'] : ['#160a08', '#4a2015'] });
+        }));
+        along(W, [230, 380], x => at(x, () => palm(t, 0, 20, random(170, 230))));
+        if (!isLast) return;
+        for (const place of [0.2, 0.84]) at(W * place, () => { // slim towers on the top
+          solid(t, rect(-20, 30, 40, 330), '#c49170', bricks(20, 11, 0.13));
+          ledge(t, -28, -206, 56, 10, '#ecc9a0');
+          archway(t, 0, -232, 16, 38, { frame: 4, stone: '#ecc9a0', inside: ['#ffe2a0', '#ffb04a'] });
+          dome(t, 0, -298, 20);
+        });
       });
       layer(c, e, t => town(t, W, 120, 270, ['#a06a5c', '#b57d66', '#8f5b55']), { haze: 'rgba(196, 92, 84, 0.5)', blur: 1.4, sun });
       layer(c, e, t => {
@@ -377,6 +468,25 @@
       const { W } = e;
       const fire = { x: 0.45, y: 0, color: '255, 130, 40', strength: 0.34, reach: W * 0.75 };
       sky(c, e, '150, 62, 40', 0.55, 560);
+      stack(c, e, { color: '#5d5636', haze: '84, 42, 32' }, (t, at, i, isLast) => {
+        for (let line2 = 0; line2 < 4; line2++) { // vineyards on the slope
+          for (let x = random(0, 12); x < W; x += 15) foliage(t, x, rowTop(i, x) + 62 + line2 * 27, 13, 12, { hue: 88, light: 21, leaf: 3, count: 12 });
+        }
+        along(W, [26, 90], x => at(x, () => foliage(t, 0, 12, 24, random(80, 130), { hue: 105, light: 17, leaf: 5, count: 110 })));
+        along(W, [170, 300], x => at(x, () => house(t, 0, random(130, 190), random(110, 200), pick(['#c9a06c', '#bd8a5c', '#d2a873', '#c68f5f']))));
+        if (!isLast) return;
+        at(W * 0.36, () => { // the castle on the top
+          solid(t, rect(-150, 40, 300, 180), '#b9986c', bricks(30, 15));
+          for (let a = -150; a < 140; a += 34) solid(t, rect(a, -138, 20, 22), '#cdac80', bricks(10, 8));
+          for (const [a, high] of [[-176, 230], [70, 310]]) {
+            solid(t, rect(a, 40, 74, high + 40), '#c8a878', bricks(26, 14, 0.13));
+            ledge(t, a - 6, -high + 10, 86, 12, '#e5cca4');
+            solid(t, [[a - 9, -high], [a + 83, -high], [a + 37, -high - 72]], '#a94f35', tiles(10, 9));
+            pane(t, a + 26, -high + 74, 22, 38, { isLit: true });
+          }
+          archway(t, -30, 0, 50, 90, { frame: 10, stone: '#e5cca4', inside: ['#1a0e08', '#7a4520'] });
+        });
+      });
       layer(c, e, t => { // hills with cypresses
         for (const [height, color] of [[250, '#5b5a46'], [190, '#4d4d3a']]) {
           const top = x => -height - 34 * Math.sin(x / 210 + height) - 16 * Math.sin(x / 77);
@@ -454,7 +564,46 @@
     let time = 0;
     const TOWERS = [[0.66, 1], [0.84, 0.78]].map(([x, scale]) => (
       { x, scale, puffs: Array.from({ length: 13 }, (_, i) => ({ age: i / 13, side: random(-1, 1) })) }));
-    const paint = (c, e) => layer(c, e, t => {
+    // A mast for power lines, and where its wires hang.
+    const mast = t => {
+      for (const side of [-1, 1]) line(t, '#8fa3b0', 4, [[side * 30, 10], [side * 9, -170], [side * 5, -270]]);
+      for (let y = 0; y > -260; y -= 36) {
+        const [a, b] = [30 + y * 0.095, 30 + (y - 36) * 0.095];
+        line(t, '#7d919e', 2, [[-a, y], [b, y - 36]]);
+        line(t, '#7d919e', 2, [[a, y], [-b, y - 36]]);
+      }
+      for (const [y, wide] of [[-170, 78], [-215, 60], [-255, 42]]) line(t, '#9bb0bd', 4, [[-wide, y], [0, y - 12], [wide, y]]);
+    };
+    const paintRows = (c, e) => stack(c, e, { color: '#33505f', haze: '16, 44, 70' }, (t, at, i, isLast) => {
+      const { W } = e;
+      const places = [0.1, 0.36, 0.62, 0.88].map(place => place * W + (i % 2) * 40);
+      const s = rowScale(i);
+      for (const [y, wide] of [[-170, 78], [-255, 42]]) for (const side of [-1, 1]) {
+        places.concat(W + 160).reduce((from, to) => {
+          const at2 = x => [x + side * wide * s, rowTop(i, x) + y * s];
+          const [[a, b], [a2, b2]] = [at2(from), at2(to)];
+          line(t, 'rgba(150, 175, 195, 0.75)', 1.3, Array.from({ length: 13 }, (_, n) => [a + (a2 - a) * n / 12, b + (b2 - b) * n / 12 + 30 * Math.sin(n / 12 * Math.PI)]));
+          return to;
+        }, -160);
+      }
+      for (const x of places) at(x, () => mast(t));
+      if (isLast) at(W * 0.3, () => { // another plant far away
+        solid(t, rect(-140, 40, 280, 130), '#8d9ca6', concrete(56, 40));
+        manyPanes(t, -130, -6, 260, 60, 22, 0.5);
+        round(t, rect(-104, -80, 116, 50), '#a3b1ba', concrete(29, 25));
+        t.save();
+        t.beginPath();
+        t.rect(-110, -200, 128, 70);
+        t.clip();
+        disc(t, fade(t, -104, 0, 12, 0, ['#5f727f', '#c5d3dc', '#4a5b66']), -46, -128, 58, 62);
+        t.restore();
+        for (let n = 0; n < 7; n++) round(t, rect(76, -80 - n * 32, 26, 32), n % 2 ? '#d5d9da' : '#a8463a', concrete(26, 32));
+      });
+      along(W, [16, 40], x => at(x, () => pine(t, 0, 34, random(60, 130), 20)));
+    });
+    const paint = (c, e) => {
+      paintRows(c, e);
+      layer(c, e, t => {
       for (const { x, scale } of TOWERS) {
         t.save();
         t.translate(e.W * x, 0);
@@ -468,6 +617,7 @@
         t.restore();
       }
     }, { haze: 'rgba(40, 72, 98, 0.25)', sun: { x: 0.75, y: 0, color: '70, 170, 255', strength: 0.4, reach: 700 } });
+    };
     const alarms = TOWERS.map(() => poke(size, 'reactor', 4));
     const drawSteam = seconds => {
       time += seconds;
@@ -500,6 +650,29 @@
       const { W } = e;
       const lamps = { x: 0.5, y: -DECK, color: '255, 205, 130', strength: 0.16, reach: W * 0.7 };
       sky(c, e, '64, 80, 108', 0.6, 640);
+      stack(c, e, { color: '', haze: '46, 58, 82' }, (t, at, i) => { // the city, higher and higher
+        const top = FIRST_ROW + i * ROW;
+        for (let x = -30; x < W;) {
+          const [wide, high] = [random(60, 120), top + random(10, 190)];
+          solid(t, rect(x, 0, wide, high), pick(['#5a6672', '#6a6f73', '#50606e', '#6d6660']), concrete(22, 22));
+          manyPanes(t, x, -top + ROW + 60, wide, high - top + ROW + 60, 14, 0.32);
+          ledge(t, x - 2, -high + 6, wide + 4, 7, '#7e8890');
+          if (Math.random() < 0.4) line(t, '#8d99a3', 2, [[x + wide * 0.7, -high], [x + wide * 0.7, -high - random(30, 70)]]);
+          x += wide + random(0, 12);
+        }
+        if (i) return;
+        const [deck, arch] = [-FIRST_ROW - 66, 92]; // the railway above the streets
+        solid(t, rect(0, 0, W, -deck), '#80503f', bricks(20, 10, 0.18));
+        for (let x = 46; x < W + 40; x += arch) archway(t, x, deck + 118, 62, 88, { frame: 8, stone: '#a87a62', inside: ['#0c0e14', '#2a2f3c'] });
+        ledge(t, 0, deck + 10, W, 11, '#b09a8c');
+        for (let n = 0; n < 4; n++) { // the yellow and red train
+          const x = W * 0.1 + n * 128;
+          solid(t, rect(x, deck - 5, 124, 48), '#d9a92e');
+          solid(t, rect(x, deck - 5, 124, 17), '#9c3328');
+          box(t, 'rgba(20, 24, 32, 0.9)', x + 5, deck - 46, 114, 20);
+          for (let a = x + 9; a < x + 110; a += 19) box(t, '#ffe7ab', a, deck - 44, 14, 16);
+        }
+      });
       layer(c, e, t => {
         for (let x = -20; x < W;) {
           const [wide, high] = [random(70, 140), random(230, 350)];
@@ -737,6 +910,47 @@
     const paint = (c, e) => {
       const { W } = e;
       sky(c, e, '64, 82, 98', 0.55, 600);
+      stack(c, e, { color: '#464a48', haze: '46, 58, 70' }, (t, at, i, isLast) => {
+        const chimney = high => {
+          for (let n = 0; n < 6; n++) round(t, [[-17 + n, -n * high / 6], [17 - n, -n * high / 6], [16 - n, -(n + 1) * high / 6], [-16 + n, -(n + 1) * high / 6]], n > 3 && n % 2 ? '#c9c4ba' : '#8a5c48', bricks(12, 7));
+        };
+        const factory = (wide, high) => {
+          solid(t, rect(0, 40, wide, high + 40), pick(['#7c5644', '#6b5a50', '#5d666c']), bricks(18, 9, 0.18));
+          for (let a = 0; a < wide - 20; a += wide / 4) solid(t, [[a, -high], [a + wide / 4, -high], [a, -high - 44]], '#5a676f', metal(9, 0.4));
+          ledge(t, -4, -high + 6, wide + 8, 9, '#8e8a84');
+          manyPanes(t, 8, -14, wide - 16, high - 40, 26, 0.36, ['#ffdc92', '#f7c66c']);
+        };
+        if (i % 2 === 0) { // a yard with containers and the crane over them
+          at(W * 0.04, () => factory(210, 130));
+          for (let x = W * 0.34; x < W * 0.92; x += 74) at(x, () => {
+            for (let n = 0; n < random(1, 3.6); n++) {
+              solid(t, rect(0, -n * 44, 96, 43), pick(['#41698a', '#8f4631', '#5f7049', '#9a7f38', '#7d868c']), metal(8, 0.6));
+              box(t, 'rgba(0, 0, 0, 0.4)', 0, -n * 44 - 3, 96, 3);
+            }
+          });
+          at(W * 0.62, () => {
+            for (const a of [-150, 138]) {
+              solid(t, rect(a, 10, 12, 236), '#c98f2b', metal(12, 0.4));
+              line(t, '#a87420', 4, [[a - 22, 10], [a + 6, -120], [a + 34, 10]]);
+            }
+            solid(t, rect(-200, -222, 400, 22), '#d59a30', metal(200, 0.4));
+            for (let a = -200; a < 200; a += 22) line(t, 'rgba(60, 40, 10, 0.6)', 1.6, [[a, -222], [a + 11, -244], [a + 22, -222]]);
+            box(t, '#e7e3d8', 10, -222, 36, 30);
+            for (const a of [16, 40]) line(t, '#39434a', 1.6, [[a, -192], [a, -160]]);
+            box(t, '#d8b23c', 4, -162, 48, 7);
+          });
+          if (isLast) at(W * 0.24, () => chimney(250));
+        } else {
+          along(W, [210, 300], x => at(x, () => factory(random(150, 230), random(100, 170))));
+          for (const place of [0.22, 0.52, 0.6]) at(W * place, () => chimney(random(230, 300)));
+          at(W * 0.84, () => { // the water tower
+            for (const a of [-42, -14, 14, 42]) line(t, '#5a6367', 5, [[a * 1.2, 14], [a, -150]]);
+            for (const y of [-40, -95]) line(t, '#5a6367', 3, [[-50, y], [50, y - 40]]);
+            round(t, rect(-58, -148, 116, 74), '#7d8a90', metal(14, 0.8));
+            solid(t, [[-66, -220], [66, -220], [0, -262]], '#5d4a40', metal(12, 0.7));
+          });
+        }
+      });
       layer(c, e, t => { // factories and wires in the distance
         for (let a = -30; a < W;) {
           const [wide, high] = [random(130, 260), random(180, 280)];
@@ -858,6 +1072,26 @@
       const { W } = e;
       const sun = { x: 0.3, y: -500, color: '205, 230, 250', strength: 0.3, reach: 1000 };
       sky(c, e, '104, 156, 200', 0.75, 800);
+      const rows = rowsOf(e);
+      stack(c, e, { color: '', haze: '62, 96, 126', sun }, (t, at, i) => { // towers behind towers
+        skyscrapers(t, W, FIRST_ROW + i * ROW - 60, FIRST_ROW + i * ROW + 150, ['#5f7d96', '#6e8ba3', '#4c6880'], 0.26);
+      });
+      if (rows) layer(c, e, t => { // more floors of the building you are in
+        for (let i = 0; i < rows; i++) {
+          const y = -376 - i * 250;
+          for (const x of [W * 0.03, W * 0.2]) solid(t, rect(x + 5, y - 20, 36, 232), '#8f918d', concrete(36, 58));
+          solid(t, rect(-10, y, W * 0.34, 24), '#9a9b97', concrete(110, 24));
+          ledge(t, -10, y - 20, W * 0.34 + 6, 8, '#b9bab5');
+          for (let x = 14; x < W * 0.32; x += 62) solid(t, rect(x, y - 24, 4, 52), '#d8d9d2');
+          for (const dy of [-72, -48]) {
+            solid(t, rect(-10, y + dy, W * 0.33, 4), '#d8d9d2');
+            for (let x = 0; x < W * 0.32; x += 26) box(t, '#cf4a33', x, y + dy - 4, 13, 4);
+          }
+          if (i % 2) crate(t, W * 0.12, y - 24, 46);
+          else barrel(t, W * 0.13, y - 24, 32, 46, '#c9a324');
+          glow(t, W * 0.13, y - 170, 90, '255, 224, 160', 0.45); // a work lamp
+        }
+      }, { sun, haze: 'rgba(62, 96, 126, 0.18)', ground: 0 });
       layer(c, e, t => skyscrapers(t, W, 150, 300, ['#6e8ba3', '#7c97ac', '#5f7d96'], 0.2), { haze: 'rgba(140, 180, 210, 0.55)', blur: 1.5, sun });
       layer(c, e, t => skyscrapers(t, W, 90, 220, ['#3f5a72', '#4c6880', '#57707f', '#34495c'], 0.34), { haze: 'rgba(120, 160, 192, 0.2)', sun });
       layer(c, e, t => {
@@ -932,6 +1166,7 @@
   function ancient(context, size) {
     let time = 0;
     const TEMPLE = 0.72;
+    const FALL = 0.4; // the waterfall, when there are rows
     const vines = Array.from({ length: 20 }, (_, i) => ({
       x: (i + random(0.1, 0.9)) / 20, long: random(50, 230), sway: random(0, 6), hue: random(90, 125), light: random(20, 34),
     }));
@@ -939,6 +1174,29 @@
       const { W } = e;
       const door = { x: TEMPLE, y: -420, color: '70, 235, 205', strength: 0.3, reach: 420 };
       sky(c, e, '34, 84, 70', 0.6, 640);
+      stack(c, e, { color: '#34513f', haze: '22, 62, 52' }, (t, at, i, isLast) => {
+        for (let n = 0; n < W / 9; n++) { // rock between the plants
+          const [x, y] = [random(0, W), rowTop(i, 0) + random(30, ROW)];
+          line(t, 'rgba(10, 20, 14, 0.5)', random(1, 3), [[x, y], [x + random(-8, 8), y + random(14, 46)]]);
+        }
+        if (isLast) at(W * 0.18, () => { // a temple on the top
+          for (let n = 0; n < 5; n++) {
+            solid(t, rect(-170 + n * 28, 20 - n * 40, 340 - n * 56, 41), '#7f876c', bricks(26, 14, 0.17));
+            ledge(t, -174 + n * 28, -14 - n * 40, 348 - n * 56, 8, '#a7ac92');
+          }
+          box(t, fade(t, 0, -170, 0, 20, ['#a9af94', '#4c5340']), -26, -178, 52, 198);
+          solid(t, rect(-50, -178, 100, 62), '#8a907a', bricks(20, 14));
+          ledge(t, -60, -236, 120, 11, '#b2b79b');
+          box(t, '#8dffe0', -13, -222, 26, 44);
+          glow(t, 0, -200, 130, '80, 245, 205', 0.6);
+        });
+        along(W, [60, 120], x => Math.abs(x - W * FALL) > 52 && at(x, () => tree(t, 0, 16, random(150, 250), { hue: random(98, 128), light: 22, count: 210 })));
+        along(W, [26, 50], x => Math.abs(x - W * FALL) > 40 && at(x, () => foliage(t, 0, 38, 92, 66, { hue: random(98, 128), light: 21, leaf: 7, count: 90 })));
+        for (let x = 6; x < W; x += random(20, 60)) { // plants that hang down
+          const long = random(30, 110);
+          for (let y = 0; y < long; y += 7) disc(t, `hsl(${random(95, 120)}, 36%, ${random(14, 24)}%)`, x + random(-4, 4), rowTop(i, x) + 14 + y, 5, 3, random(0, 3));
+        }
+      });
       layer(c, e, t => {
         shape(t, '#3a5a4d', [[0, 0], [0, -210], [W * 0.14, -330], [W * 0.27, -220], [W * 0.42, -300], [W * 0.6, -200], [W, -290], [W, 0]]);
         for (let x = 0; x < W; x += random(26, 50)) foliage(t, x, -random(120, 190), 100, 84, { hue: 125, light: 22, leaf: 8, count: 90 });
@@ -1023,8 +1281,24 @@
         }
       });
     };
+    // Water from each row down to the one in front of it.
+    const drawFalls = () => {
+      const rows = rowsOf(windowOf(size));
+      if (rows) live(context, size, W => {
+        for (let i = rows - 1; i > 0; i--) {
+          const [x, top, bottom, wide] = [W * FALL, rowTop(i, W * FALL), rowTop(i - 1, W * FALL) + 12, 46 * rowScale(i)];
+          box(context, fade(context, 0, top, 0, bottom, ['rgba(120, 190, 180, 0.35)', 'rgba(185, 235, 225, 0.5)']), x - wide / 2, top, wide, bottom - top);
+          for (let n = 0; n < 16; n++) {
+            const part = (time * (0.32 + n % 4 * 0.05) + n * 0.381) % 1;
+            const long = Math.min(46, (1 - part) * (bottom - top));
+            box(context, `rgba(230, 255, 248, ${0.2 + n % 3 * 0.12})`, x - wide / 2 + (n * 0.618 % 1) * wide, top + part * (bottom - top), 2.2, long);
+          }
+          glow(context, x, bottom, wide * (1.1 + 0.1 * Math.sin(time * 3 + i)), '200, 245, 235', 0.4);
+        }
+      });
+    };
     const mist = clouds(context, size, { count: 14, colors: ['130, 200, 175', '100, 170, 140'], strength: 0.13, radius: [90, 180], rise: [4, 14] });
-    return together(backdrop(context, size, paint), drawLight, mist, fireflies(context, size));
+    return together(backdrop(context, size, paint), drawFalls, drawLight, mist, fireflies(context, size));
   }
 
   // ---- Anubis: two statues with glowing eyes in front of the pyramids ----
@@ -1102,12 +1376,55 @@
     };
     const paint = (c, e) => {
       const { W } = e;
-      const moon = { x: 0.58, y: -700, color: '190, 205, 240', strength: 0.3, reach: 900 };
+      const up = rowsOf(e) ? e.H - 130 : 690; // the moon
+      const moon = { x: 0.58, y: -up - 10, color: '190, 205, 240', strength: 0.3, reach: 900 };
       sky(c, e, '96, 74, 92', 0.55, 620);
       direct(c, e, () => {
-        glow(c, W * 0.58, -690, 190, '200, 215, 250', 0.35);
-        disc(c, fade(c, W * 0.58 - 30, -720, W * 0.58 + 30, -660, ['#f7f4e6', '#b9b9c4']), W * 0.58, -690, 34);
-        for (const [x, y, r] of [[-10, -8, 7], [9, 5, 9], [-4, 14, 5], [13, -14, 4]]) disc(c, 'rgba(120, 120, 140, 0.35)', W * 0.58 + x, -690 + y, r);
+        glow(c, W * 0.58, -up, 190, '200, 215, 250', 0.35);
+        disc(c, fade(c, W * 0.58 - 30, -up - 30, W * 0.58 + 30, -up + 30, ['#f7f4e6', '#b9b9c4']), W * 0.58, -up, 34);
+        for (const [x, y, r] of [[-10, -8, 7], [9, 5, 9], [-4, 14, 5], [13, -14, 4]]) disc(c, 'rgba(120, 120, 140, 0.35)', W * 0.58 + x, -up + y, r);
+      });
+      stack(c, e, { color: '#9a7443', haze: '66, 48, 56', sun: moon }, (t, at, i, isLast, bury) => {
+        const build = (place, wide, high) => at(W * place, () => {
+          t.translate(0, 42);
+          pyramid(t, 0, wide, high);
+          if (wide > 400) solid(t, [[-39, -250], [39, -250], [0, -301]], '#f0c552'); // a golden tip
+        });
+        const temple = place => at(W * place, () => { // a hall with pillars
+          solid(t, rect(-170, 20, 340, 24), '#b58a52', bricks(34, 12));
+          box(t, '#1c120a', -146, -120, 292, 118);
+          for (let a = -142; a < 140; a += 47) {
+            round(t, rect(a, -2, 24, 122), '#cda364', bricks(24, 20, 0.08));
+            solid(t, [[a - 5, -124], [a + 29, -124], [a + 22, -106], [a + 2, -106]], '#e0bb7c');
+          }
+          solid(t, rect(-162, -122, 324, 40), '#c49a60', bricks(54, 40, 0.08));
+          carvings(t, -154, -126, 308, 30, 30);
+          ledge(t, -170, -158, 340, 11, '#e4c38a');
+        });
+        const needle = place => at(W * place, () => {
+          solid(t, [[-19, 14], [19, 14], [12, -230], [-12, -230]], '#c49a60', bricks(60, 48, 0.08));
+          carvings(t, -11, 0, 22, 210, 22);
+          solid(t, [[-12, -230], [12, -230], [0, -260]], '#e4b84c');
+        });
+        if (isLast) {
+          build(0.2, 300, 190);
+          build(0.72, 470, 300);
+        } else if (i % 2) build(0.75, 330, 210);
+        else build(0.12, 300, 190);
+        bury();
+        for (let n = 0; n < W / 24; n++) { // wind in the sand
+          const x = random(-40, W);
+          const y = rowTop(i, x) + random(34, 150);
+          line(t, 'rgba(255, 226, 168, 0.2)', 1.2, [[x, y], [x + 30, y - 4], [x + 70, y + 1], [x + 104, y - 3]]);
+        }
+        if (!isLast && i % 2) {
+          temple(0.27);
+          needle(0.55);
+        } else if (!isLast) {
+          temple(0.52);
+          for (const place of [0.24, 0.8]) needle(place);
+        }
+        along(W, [150, 280], x => at(x, () => palm(t, 0, 16, random(110, 170))));
       });
       layer(c, e, t => {
         pyramid(t, W * 0.56, 330, 220);
@@ -1179,6 +1496,26 @@
       const { W } = e;
       const sign = { x: SIGN[0], y: SIGN[1], color: '190, 240, 70', strength: 0.3, reach: 300 };
       sky(c, e, '92, 108, 72', 0.6, 640);
+      stack(c, e, { color: '#3a4632', haze: '50, 62, 42' }, (t, at, i, isLast) => {
+        along(W, [14, 30], x => at(x, () => pine(t, 0, 20, random(110, 200), 19)));
+        if (isLast && i) at(W * 0.42, () => { // the big radar in the forest
+          for (let a = -270; a <= 270; a += 60) line(t, '#a3aea0', 5, [[a, 30], [a, -250 + (Math.abs(a) > 200 ? 60 : 0)]]);
+          for (let y = -20; y > -250; y -= 26) line(t, '#8d998b', 2.2, [[y < -190 ? -210 : -270, y], [y < -190 ? 210 : 270, y]]);
+          for (let a = -270; a < 270; a += 60) for (let y = -20; y > -170; y -= 52) line(t, '#7b887a', 1.6, [[a, y], [a + 60, y - 52]]);
+          for (let a = -255; a <= 255; a += 30) for (let y = -46; y > -190; y -= 52) round(t, rect(a - 4, y, 8, 26), '#b3bdaf');
+        });
+        else for (const place of i % 2 ? [0.08, 0.62] : [0.02, 0.62]) at(W * place, () => { // empty flats
+          for (const [a, wide, high] of [[0, 130, 230], [136, 190, 160]]) {
+            solid(t, rect(a, 40, wide, high + 40), '#8d958e', concrete(32, 32));
+            for (let y = -high + 34; y < 10; y += 32) for (let x = a + 9; x < a + wide - 18; x += 26) {
+              box(t, Math.random() < 0.16 ? '#d8ec94' : '#1c231d', x, y - 18, 16, 19);
+              box(t, 'rgba(210, 220, 205, 0.35)', x - 2, y + 2, 20, 4);
+            }
+            ledge(t, a - 4, -high + 8, wide + 8, 9, '#b1b9b1');
+          }
+        });
+        along(W, [22, 60], x => at(x, () => pine(t, 0, 44, random(80, 140), 15)));
+      });
       layer(c, e, t => {
         for (let x = 0; x < W; x += random(12, 26)) pine(t, x, -random(60, 100), random(120, 210), 18);
         const x = W * 0.8; // the chimney
@@ -1259,8 +1596,31 @@
         glow(context, left, speck.y * size.height, speck.radius * 4, '205, 245, 100', 0.6);
       }
     };
+    // The Ferris wheel in the first row turns slowly.
+    const drawWheel = () => {
+      if (rowsOf(windowOf(size))) live(context, size, W => {
+        const [x, y, radius] = [W * 0.5, rowTop(0, W * 0.5) - 104, 88];
+        for (const side of [-1, 1]) line(context, 'rgba(150, 162, 140, 0.8)', 5, [[x, y], [x + side * 42, y + 108]]);
+        context.strokeStyle = 'rgba(176, 188, 160, 0.6)';
+        for (const [part, width] of [[1, 3.4], [0.86, 1.8]]) {
+          context.lineWidth = width;
+          context.beginPath();
+          context.arc(x, y, radius * part, 0, Math.PI * 2);
+          context.stroke();
+        }
+        for (let i = 0; i < 12; i++) {
+          const angle = time * 0.09 + i * Math.PI / 6;
+          const [a, b] = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+          line(context, 'rgba(150, 162, 140, 0.6)', 1.6, [[x, y], [a, b]]);
+          shape(context, 'rgba(226, 184, 48, 0.9)', [[a - 9, b + 6], [a + 9, b + 6], [a + 7, b + 17], [a - 7, b + 17]]); // it hangs straight down
+          line(context, 'rgba(226, 184, 48, 0.9)', 2, [[a - 10, b], [a + 10, b]]);
+          line(context, 'rgba(150, 162, 140, 0.8)', 1.4, [[a, b], [a, b + 6]]);
+        }
+        disc(context, '#c9a324', x, y, 8);
+      });
+    };
     const gas = clouds(context, size, { count: 15, colors: ['130, 190, 60', '95, 150, 70'], strength: 0.13, radius: [80, 170] });
-    return together(backdrop(context, size, paint), drawSign, gas);
+    return together(backdrop(context, size, paint), drawWheel, drawSign, gas);
   }
 
   faceitBg.addScenes({ dust2, mirage, inferno, reactor: nuke, overpass, train, vertigo, ancient, anubis, cache, chickens });

@@ -930,14 +930,17 @@ Object.assign(faceitBg, (() => {
   // the game. In another tab the browser stops it.
   const RATES = { usual: { here: 60, away: 20 }, light: { here: 30, away: 15 } };
   const MAX_PIXELS = 1920 * 1080;    // larger windows are drawn at this size and stretched
+  const sizes = new WeakMap();       // canvas -> its size, with the painting of its map as cover
 
   // Draws a scene on a canvas that fills the window until the returned function is called.
   // settings are for the theme 'own' and the lighter mode. getMood returns { streak, isRushing, lead }:
   // wins in a row make it hotter, it goes wild while isRushing, and lead, from -1 to 1, is how far
-  // your team is behind or ahead.
-  function playScene(canvas, theme, speed, settings = {}, getMood = () => ({ streak: 0, isRushing: false, lead: 0 })) {
+  // your team is behind or ahead. With front, the canvas of a map in front of this one, nothing is
+  // drawn where that map's buildings are, so it doesn't shine through them.
+  function playScene(canvas, theme, speed, settings = {}, getMood = () => ({ streak: 0, isRushing: false, lead: 0 }), front = null) {
     const context = canvas.getContext('2d');
     const size = { width: 0, height: 0, heat: 1, rush: 0, lead: 0, pace: speed, taps: [], amount: settings.light ? LIGHT_AMOUNT : 1 };
+    sizes.set(canvas, size);
     const unfollow = settings.playful === false ? () => {} : follow(size);
     const fit = () => {
       if (size.width === innerWidth && size.height === innerHeight) return;
@@ -969,6 +972,14 @@ Object.assign(faceitBg, (() => {
       context.globalAlpha = 1;
       context.clearRect(0, 0, size.width, size.height);
       step(passed * size.pace);
+      const cover = sizes.get(front)?.cover;
+      if (cover) {
+        context.save();
+        context.globalAlpha = cover.shown;
+        context.globalCompositeOperation = 'destination-out';
+        context.drawImage(cover.picture, 0, 0, size.width, size.height);
+        context.restore();
+      }
       size.taps.length = 0;
     });
     return () => {

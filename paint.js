@@ -18,8 +18,8 @@ Object.assign(faceitBg, (() => {
     return canvas;
   }
 
-  // Paints a scene once and then only shows it. paint gets a context and { w, h, u, W, jobs }:
-  // the window's size, pixels per unit, its width in units, and what is left to paint. One job
+  // Paints a scene once and then only shows it. paint gets a context and { w, h, u, W, H, jobs }:
+  // the window's size, pixels per unit, its size in units, and what is left to paint. One job
   // is done per frame, so the page never stops for it.
   function backdrop(context, size, paint) {
     let picture = null;
@@ -39,7 +39,7 @@ Object.assign(faceitBg, (() => {
         if (performance.now() - changedAt >= RESIZE_MS) {
           const u = unitOf(size);
           next = { picture: makeCanvas(w, h), jobs: [] };
-          paint(next.picture.getContext('2d'), { w, h, u, W: w / u, jobs: next.jobs });
+          paint(next.picture.getContext('2d'), { w, h, u, W: w / u, H: h / u, jobs: next.jobs });
         }
       }
       next?.jobs.shift()?.();
@@ -49,6 +49,7 @@ Object.assign(faceitBg, (() => {
       }
       if (!picture) return;
       shown = Math.min(1, shown + seconds * 3);
+      size.cover = { picture, shown };
       context.globalAlpha = SOLID * shown;
       context.drawImage(picture, 0, 0, w, h);
       context.globalAlpha = 1;
@@ -110,7 +111,7 @@ Object.assign(faceitBg, (() => {
       c.fillStyle = fade(c, 0, -170, 0, 0, ['rgba(0, 0, 0, 0)', `rgba(0, 0, 0, ${ground})`]);
       c.fillRect(0, -170, W, 170);
       if (sun) glow(c, sun.x * W, sun.y, sun.reach, sun.color, sun.strength);
-      if (haze) box(c, haze, 0, -1700, W, 1700);
+      if (haze) box(c, haze, 0, -h / u, W, h / u);
     });
     target.save();
     if (blur) target.filter = `blur(${blur * u}px)`;
