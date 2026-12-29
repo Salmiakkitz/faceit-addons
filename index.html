@@ -5,12 +5,23 @@
 <meta name="viewport" content="width=device-width">
 <title>FaceIt add-ons</title>
 <meta name="description" content="Download the newest FaceIt magnifier and FaceIt Forecast Info +++ for Edge and Firefox.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FaceIt add-ons">
+<meta property="og:title" content="Make FACEIT yours">
+<meta property="og:description" content="Two free add-ons for Edge and Firefox: a theme for every map, and your chance to win on each of them.">
+<meta property="og:url" content="https://salmiakkitz.github.io/faceit-addons/">
+<meta property="og:image" content="https://salmiakkitz.github.io/faceit-addons/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ff5a0a">
 <style>
   :root { color-scheme: dark; --orange: #ff5a0a; --accent: 255, 140, 60; --soft: #d3ccc7; }
   * { box-sizing: border-box; min-width: 0; }
   html { scroll-behavior: smooth; scroll-padding-top: 92px; }
   body { margin: 0; background: #0e0d0d; color: #fff; font: 17px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-  #scene { position: fixed; inset: 0; z-index: -1; }
+  #scene, #scene2 { position: fixed; inset: 0; z-index: -1; }
+  #scene2 { opacity: 0.6; pointer-events: none; }
   a { color: inherit; }
   h1, h2, h3 { margin: 0; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; line-height: 1.08; text-wrap: balance; }
   h1 { font-size: clamp(42px, 7.2vw, 88px); font-weight: 700; letter-spacing: -0.03em; }
@@ -50,12 +61,14 @@
   .dock { margin-top: auto; padding: 16px 18px; }
   .dock p { margin-bottom: 11px; font-size: 16px; }
   #themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  #listen { margin-top: 14px; }
 
   button, .download { min-height: 42px; padding: 8px 16px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 99px; background: rgba(255, 255, 255, 0.07); color: inherit; font: inherit; font-size: 16px; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
   button:hover, .download:hover { background: rgba(255, 255, 255, 0.18); }
   button[aria-pressed="true"], button[aria-selected="true"] { border-color: rgba(var(--accent), 0.9); background: rgba(var(--accent), 0.3); }
   .downloads { display: flex; flex-wrap: wrap; gap: 10px; }
   header .downloads { justify-content: center; }
+  .soon { margin: 18px 0 0; font-size: 17px; }
   .download { display: inline-flex; align-items: center; min-height: 50px; padding: 11px 24px; font-size: 17px; font-weight: 600; text-decoration: none; }
   .download.main { order: -1; border-color: rgba(255, 255, 255, 0.35); background: linear-gradient(#ff7a33, var(--orange)); color: #1c0800; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 26px rgba(255, 90, 10, 0.35); }
   .download.main:hover { background: linear-gradient(#ff9152, #ff6a20); }
@@ -71,8 +84,41 @@
   img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.14); }
   figcaption { margin-top: 10px; color: var(--soft); font-size: 15px; }
 
+  /* Ready-made mixes with a code to copy. gallery.jpg has their pictures, four in a row. */
+  #looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 20px; margin-top: 24px; }
+  .look h3 { margin: 12px 0 10px; }
+  .look div { aspect-ratio: 16 / 9; border-radius: 16px; background: #0b0a0a url("gallery.jpg") 0 0 / 400% 200%; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.14); }
+  .look p { display: flex; flex-wrap: wrap; gap: 8px; }
+  #looks + p { min-height: 27px; margin-top: 18px; }
+
+  /* Comments that pop up under the headline, see comments.js. */
+  #bubbles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: end; width: min(900px, 100%); min-height: 132px; margin: 34px 0 40px; }
+  [hidden] { display: none !important; }
+  .bubble { justify-self: center; max-width: 280px; padding: 13px 18px; border-radius: 22px 22px 22px 5px; background: #f6f1ed; color: #1b1512; font-size: 16px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; opacity: 0; transform: translateY(14px) scale(0.6); transform-origin: 0 100%; transition: opacity 0.3s, transform 0.3s; }
+  .bubble:nth-child(2) { margin-bottom: 26px; }
+  .bubble.shown { opacity: 1; transform: none; transition: opacity 0.2s, transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .bubble b, #commentList b { display: block; margin-top: 4px; font-size: 14px; }
+  .bubble b { color: #a63a00; }
+  .typing { display: flex; gap: 6px; padding: 18px 20px; }
+  .typing i { width: 9px; height: 9px; border-radius: 50%; background: #8d807a; animation: typing 0.9s infinite; }
+  .typing i:nth-child(2) { animation-delay: 0.15s; }
+  .typing i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes typing { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+
+  .comments { display: grid; grid-template-columns: 1fr 1.15fr; gap: 26px clamp(26px, 4vw, 56px); margin-top: 24px; }
+  #commentForm { display: grid; gap: 14px; align-content: start; justify-items: start; }
+  #sendComment { order: 0; }
+  #commentForm label { display: grid; gap: 6px; width: 100%; }
+  input, textarea { width: 100%; padding: 11px 14px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 12px; background: rgba(0, 0, 0, 0.4); color: inherit; font: inherit; }
+  textarea { min-height: 92px; resize: vertical; }
+  .small { color: var(--soft); font-size: 15px; }
+  #commentList { display: grid; gap: 16px; align-content: start; max-height: 420px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+  #commentList li { margin: 0; overflow-wrap: anywhere; }
+  #commentList b { color: #ffab7a; }
+
   .guide { padding: clamp(24px, 4vw, 52px); }
   .tabs { display: flex; gap: 6px; margin: 20px 0 26px; }
+  h2 + .steps { margin-top: 24px; }
   .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 30px 52px; }
   .steps[hidden] { display: none; }
   .steps h3 { margin-bottom: 12px; }
@@ -84,21 +130,27 @@
   @media (max-width: 820px) {
     .addon, .addon.flipped { grid-template-columns: 1fr; }
     .addon.flipped figure { order: 0; }
+    .comments { grid-template-columns: 1fr; }
+    #bubbles { grid-template-columns: 1fr 1fr; }
+    .bubble:nth-child(3) { display: none; }
     .glass { border-radius: 22px; }
     header { min-height: 0; }
     .dock { margin-top: 44px; }
   }
-  @media (max-width: 460px) { nav a { padding: 9px 12px; } .download { flex: 1 1 100%; justify-content: center; } header .downloads { width: 100%; } }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (max-width: 460px) { nav a { padding: 9px 10px; font-size: 15px; } #bubbles { grid-template-columns: 1fr; min-height: 110px; } .bubble:nth-child(2) { display: none; } .download { flex: 1 1 100%; justify-content: center; } header .downloads { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .bubble { transition: none !important; } .typing i { animation: none; } }
 </style>
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
+  <canvas id="scene2" aria-hidden="true" hidden></canvas>
 
-  <nav class="glass" aria-label="Page">
+  <nav class="glass" data-solid aria-label="Page">
     <a href="#magnifier">Magnifier</a>
     <a href="#forecast">Forecast</a>
+    <a href="#new">New</a>
     <a href="#install">Install</a>
+    <a href="#comments" data-comments hidden>Comments</a>
   </nav>
 
   <header>
@@ -108,20 +160,24 @@
       <a class="download main" href="#magnifier">Get the add-ons</a>
       <a class="download" href="#install">How to install</a>
     </div>
-    <div class="dock glass">
-      <p id="try">Try the themes on this page</p>
+    <p class="soon">Chrome support is coming soon, in about 1 to 2 weeks.</p>
+    <div id="bubbles" aria-hidden="true" hidden></div>
+    <div class="dock glass" data-solid>
+      <p id="try">Try the themes on this page. Click things in them too.</p>
       <div id="themes" role="group" aria-labelledby="try"></div>
+      <button id="listen" type="button"></button>
     </div>
   </header>
 
   <main>
-    <article class="addon glass" id="magnifier">
+    <article class="addon glass" data-solid id="magnifier">
       <div>
         <h2>FaceIt magnifier</h2>
         <p class="version" data-version="magnifier">Newest version</p>
         <ul>
           <li>A theme and a sound for every map, shown in its match room</li>
-          <li>They react when a match is found, won or lost</li>
+          <li>They react to your matches, move out of your mouse's way, and have things to click</li>
+          <li>25 achievements, some of them secret, and a new challenge every week</li>
           <li>Counter-Strike music kits as your match found sound</li>
           <li>Hides ads, and changes FACEIT's color</li>
         </ul>
@@ -133,14 +189,22 @@
       <figure><img src="themes.jpg" width="1440" height="1215" alt="Six map themes: Dust 2, Mirage, Train, Ancient, Anubis and Overpass"></figure>
     </article>
 
-    <article class="addon flipped glass" id="forecast">
+    <section class="guide glass" data-solid id="gallery">
+      <h2>Themes to copy</h2>
+      <p class="version">Copy a code, open the magnifier, and paste it under Share your theme.</p>
+      <div id="looks"></div>
+      <p id="lookMessage" role="status"></p>
+    </section>
+
+    <article class="addon flipped glass" data-solid id="forecast">
       <div>
         <h2>FaceIt Forecast Info +++</h2>
         <p class="version" data-version="forecast">Newest version</p>
         <ul>
           <li>Your team's chance to win on every map</li>
-          <li>Which maps to keep and which to ban</li>
-          <li>A session card to post after you play</li>
+          <li>Which maps to keep, which to ban, and which enemy to watch</li>
+          <li>Cards to post: your session, your week, your month or your whole year</li>
+          <li>Compare yourself with a friend, and see which maps you're getting better on</li>
           <li>How much sleep you play best on</li>
         </ul>
         <p class="needs">You also need the FACEIT Forecast extension.</p>
@@ -150,12 +214,45 @@
         </div>
       </div>
       <figure>
-        <img src="session-card.png" width="1200" height="630" alt="A session card with 4 wins, 1 loss and 71 Elo gained">
-        <figcaption>An example of the session card, with made-up matches</figcaption>
+        <img src="month-card.png" width="1200" height="630" alt="A card for December 2026 with 17 wins, 11 losses and 150 Elo gained">
+        <figcaption>An example of the month card, with made-up matches</figcaption>
       </figure>
     </article>
 
-    <section class="guide glass" id="install">
+    <section class="guide glass" data-solid id="new">
+      <h2>What's new</h2>
+      <div class="steps">
+        <div>
+          <h3>FaceIt magnifier 3.3.1</h3>
+          <ul>
+            <li>Smoke, snow and sand move out of your mouse's way, and you can ring the bell or chase the chickens on Inferno</li>
+            <li>A Beta tester medal for everyone who has this version. You can't get it in later ones</li>
+            <li>25 achievements to show on your FACEIT profile. Eight are secret, some go from bronze to gold, and three unlock a theme</li>
+            <li>A new challenge every week</li>
+            <li>A short code to share your theme with a friend</li>
+            <li>Auto accept, off by default. FACEIT's terms don't allow unauthorised software, so it's at your own risk</li>
+            <li>A match intro with the map and both teams when the map is picked</li>
+            <li>The theme follows the score: brighter when you lead, calmer when you're behind</li>
+            <li>Runs faster, and Lighter themes draw much less on slower computers</li>
+            <li>Themes keep up with the buttons while you scroll, and you can change how often they check</li>
+          </ul>
+        </div>
+        <div>
+          <h3>FaceIt Forecast Info +++ 3.4.0</h3>
+          <ul>
+            <li>A card for your whole month or year, with your best map, best teammate and biggest win</li>
+            <li>A rival: pick a friend and see who won more Elo this week</li>
+            <li>How you play right after a win and right after a loss</li>
+            <li>On which maps you're getting better or worse</li>
+            <li>You next to a friend: K/D, ADR and wins on every map</li>
+            <li>Which enemy to watch on each map, and their weakest map</li>
+            <li>A recap after every match: what was better and worse than your usual, and if the forecast was right</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="guide glass" data-solid id="install">
       <h2>Install and update</h2>
       <div class="tabs" role="tablist" aria-label="Your browser">
         <button type="button" role="tab" id="tab-edge" aria-controls="steps-edge" data-browser="edge">Edge</button>
@@ -194,12 +291,24 @@
         </div>
         <div>
           <h3>Updating</h3>
-          <ol>
-            <li>Click Add to Firefox again when there is a new version. Your settings stay.</li>
-            <li>Refresh FACEIT.</li>
-          </ol>
+          <p>Firefox gets new versions by itself, usually within a day.</p>
+          <p>If you have magnifier 2.9.0 or Forecast 3.1.0, click Add to Firefox once more. Those can't update by themselves yet. Your settings stay.</p>
           <p>You need Firefox 140 or newer, on a computer.</p>
         </div>
+      </div>
+    </section>
+
+    <section class="guide glass" data-solid id="comments" data-comments hidden>
+      <h2>Comments</h2>
+      <div class="comments">
+        <form id="commentForm">
+          <label>Your name<input id="commentName" type="text" autocomplete="nickname" placeholder="Your FACEIT name, or leave it empty"></label>
+          <label>Your comment<textarea id="commentText" required></textarea></label>
+          <button id="sendComment" class="download main" type="submit">Send comment</button>
+          <p id="commentMessage" role="status"></p>
+          <p class="small">Your name and comment are saved in a Google Form, and I read them before they show up here.</p>
+        </form>
+        <ul id="commentList"></ul>
       </div>
     </section>
   </main>
@@ -207,10 +316,12 @@
   <footer>Unofficial, made by a player. Not affiliated with FACEIT or FACEIT Forecast.</footer>
 
   <script>globalThis.faceitBg = {};</script>
+  <script src="pointer.js"></script>
   <script src="themes.js"></script>
   <script src="paint.js"></script>
   <script src="maps.js"></script>
   <script src="snow.js"></script>
+  <script src="sounds.js"></script>
   <script>
   {
     // Each theme with its name, and the color it gives the edges of the glass.
@@ -222,12 +333,28 @@
     };
     const canvas = document.getElementById('scene');
     const buttons = document.getElementById('themes');
+    const listen = document.getElementById('listen');
     const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Name, theme, what it is mixed with, and FACEIT's color. The order is the one in gallery.jpg.
+    const LOOKS = [
+      ['Meltdown', 'reactor', 'storm', '38bdf8'], ['Banana on fire', 'inferno', 'molotov', 'ff5a1f'],
+      ['Deep space', 'space', 'aurora', 'a855f7'], ['Toxic', 'cache', 'gas', '84cc16'],
+      ['Last train home', 'train', 'snow', '9ccbff'], ['Lost temple', 'ancient', 'aurora', '14b8a6'],
+      ["Pharaoh's gold", 'anubis', 'sand', 'f5b301'], ['Sky high', 'vertigo', 'storm', '5ea8ff'],
+    ];
+    const second = document.getElementById('scene2');
     let stop = null;
+    let shown = '';
+    let audio = null;
 
-    function show(theme) {
+    // mixed is the theme on top of it, if any.
+    function show(theme, mixed = '') {
       stop?.();
-      stop = faceitBg.playScene(canvas, theme, 1);
+      shown = theme;
+      second.hidden = !mixed;
+      listen.textContent = `Hear the ${THEMES[theme][0]} sound`;
+      const stops = [faceitBg.playScene(canvas, theme, 1), ...(mixed ? [faceitBg.playScene(second, mixed, 1)] : [])];
+      stop = () => stops.forEach(end => end());
       if (isStill) setTimeout(stop, 1500); // a picture instead of an animation
       document.documentElement.style.setProperty('--accent', THEMES[theme][1]);
       for (const button of buttons.children) button.setAttribute('aria-pressed', button.dataset.theme === theme);
@@ -239,6 +366,34 @@
       button.addEventListener('click', () => show(theme));
       return button;
     }));
+
+    document.getElementById('looks').append(...LOOKS.map(([name, theme, mixed, color], i) => {
+      const card = Object.assign(document.createElement('div'), { className: 'look' });
+      const picture = document.createElement('div');
+      picture.setAttribute('role', 'img');
+      picture.setAttribute('aria-label', `The theme ${name}`);
+      picture.style.backgroundPosition = `${(i % 4) * 100 / 3}% ${Math.floor(i / 4) * 100}%`;
+      const [copy, look] = ['Copy code', 'See it here'].map(text => Object.assign(document.createElement('button'), { type: 'button', textContent: text }));
+      const code = `FM1-${theme}-${mixed}-0-60-100-${color}-0`;
+      copy.addEventListener('click', async () => {
+        const message = document.getElementById('lookMessage');
+        // Without permission to copy, the code is there to select.
+        message.textContent = await navigator.clipboard.writeText(code).then(() => `Copied the code for ${name}: ${code}`, () => `The code for ${name}: ${code}`);
+      });
+      look.addEventListener('click', () => show(theme, mixed));
+      const row = document.createElement('p');
+      row.append(copy, look);
+      card.append(picture, Object.assign(document.createElement('h3'), { textContent: name }), row);
+      return card;
+    }));
+
+    function play(name, volume) {
+      audio?.close(); // the last one may still be playing
+      audio = new AudioContext();
+      faceitBg.ring(audio, name, volume);
+    }
+    listen.addEventListener('click', () => play(shown));
+    faceitBg.onTap = name => play(name, 40); // something in the theme was clicked
     show('inferno');
 
     // The visitor's own browser comes first.
@@ -260,5 +415,6 @@
     }).catch(() => {}); // the downloads work without it
   }
   </script>
+  <script src="comments.js"></script>
 </body>
 </html>

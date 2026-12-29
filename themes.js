@@ -3,6 +3,8 @@
 Object.assign(faceitBg, (() => {
   'use strict';
 
+  const { follow, dodge, hit, poke } = faceitBg; // from pointer.js
+
   // First day of each season as [month, day, theme], in order; null is a time without a theme.
   const SEASONS = [
     [1, 1, 'newyear'], [1, 7, 'snow'], [2, 8, 'valentine'], [2, 15, 'snow'], [3, 1, null],
@@ -35,7 +37,8 @@ Object.assign(faceitBg, (() => {
 
   // The themes to show now, at most two. map is the one of the open match room, if it is known.
   function currentThemes(settings, date, map) {
-    const { theme, theme2, mapTheme } = settings;
+    const { theme, mapTheme } = settings;
+    const theme2 = settings.light ? '' : settings.theme2; // one at a time in the lighter mode
     if (theme === 'off') return [];
     if (mapTheme && themeOfMap(map)) return [themeOfMap(map)];
     const themes = [...new Set([mainTheme(settings, date), theme2])].filter(Boolean);
@@ -43,9 +46,13 @@ Object.assign(faceitBg, (() => {
   }
 
   const MAX_STREAK = 5; // wins in a row that still make a theme hotter
+  // The lighter mode gives up looks for speed: fewer pixels each way, fewer things, fewer frames.
+  const LIGHT_SCALE = 0.4;
+  const LIGHT_AMOUNT = 0.4;
 
   const random = (low, high) => low + Math.random() * (high - low);
   const pick = list => list[Math.floor(Math.random() * list.length)];
+  const few = (size, count) => Math.max(1, Math.round(count * size.amount)); // how many things to draw
 
   // Each scene returns a function that moves everything by some seconds and draws it. size has
   // the window's width and height, and how lively it should be: heat is 1 normally and up to 3,
@@ -55,9 +62,7 @@ Object.assign(faceitBg, (() => {
     const COLORS = ['#ffd166', '#ff6b6b', '#4cc9f0', '#b8f2a0', '#f4a5ff', '#ffffff'];
     let sparks = [];
     let untilNext = 0;
-    const burst = () => {
-      const x = random(size.width * 0.08, size.width * 0.92);
-      const y = random(size.height * 0.08, size.height * 0.55);
+    const burst = (x = random(size.width * 0.08, size.width * 0.92), y = random(size.height * 0.08, size.height * 0.55)) => {
       const color = pick(COLORS);
       const reach = random(70, 150);
       for (let i = 0; i < 44; i++) {
@@ -68,6 +73,10 @@ Object.assign(faceitBg, (() => {
     };
     return seconds => {
       untilNext -= seconds;
+      for (const { x, y } of size.taps) {
+        burst(x, y);
+        faceitBg.onTap('newyear');
+      }
       if (untilNext <= 0) {
         burst();
         untilNext = random(0.7, 1.6);
@@ -94,7 +103,7 @@ Object.assign(faceitBg, (() => {
       x, y: random(size.height * 0.05, size.height * 0.85), speed: random(50, 120), scale: random(0.6, 1.5),
       flap: random(0, 6), wave: random(0, 6),
     });
-    const all = Array.from({ length: 14 }, () => make(random(0, size.width)));
+    const all = Array.from({ length: few(size, 14) }, () => make(random(0, size.width)));
     const draw = ({ scale, flap }) => {
       const wing = Math.sin(flap) * 9;
       context.scale(scale, scale);
@@ -124,7 +133,7 @@ Object.assign(faceitBg, (() => {
         bat.wave += 1.5 * seconds;
         if (bat.x > size.width + 50) Object.assign(bat, make(-50));
         context.save();
-        context.translate(bat.x, bat.y + Math.sin(bat.wave) * 25);
+        context.translate(...dodge(size, bat, bat.x, bat.y + Math.sin(bat.wave) * 25, 120, seconds));
         draw(bat);
         context.restore();
       }
@@ -137,7 +146,7 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y, fall: random(35, 85), sway: random(0, 6), wide: random(15, 45),
       turn: random(0, 6), spin: random(-1.5, 1.5), scale: random(0.7, 1.4), color: pick(COLORS),
     });
-    const all = Array.from({ length: 36 }, () => make(random(-size.height, size.height)));
+    const all = Array.from({ length: few(size, 36) }, () => make(random(-size.height, size.height)));
     return seconds => {
       for (const leaf of all) {
         leaf.y += leaf.fall * seconds;
@@ -145,7 +154,7 @@ Object.assign(faceitBg, (() => {
         leaf.turn += leaf.spin * seconds;
         if (leaf.y > size.height + 20) Object.assign(leaf, make(-20));
         context.save();
-        context.translate(leaf.x + Math.sin(leaf.sway) * leaf.wide, leaf.y);
+        context.translate(...dodge(size, leaf, leaf.x + Math.sin(leaf.sway) * leaf.wide, leaf.y, 100, seconds));
         context.rotate(leaf.turn);
         context.scale(leaf.scale, leaf.scale);
         context.fillStyle = leaf.color;
@@ -171,14 +180,14 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y, rise: random(25, 65), sway: random(0, 6), wide: random(8, 25),
       scale: random(0.6, 1.7), color: pick(COLORS),
     });
-    const all = Array.from({ length: 26 }, () => make(random(0, size.height)));
+    const all = Array.from({ length: few(size, 26) }, () => make(random(0, size.height)));
     return seconds => {
       for (const heart of all) {
         heart.y -= heart.rise * seconds;
         heart.sway += 1.2 * seconds;
         if (heart.y < -25) Object.assign(heart, make(size.height + 25));
         context.save();
-        context.translate(heart.x + Math.sin(heart.sway) * heart.wide, heart.y);
+        context.translate(...dodge(size, heart, heart.x + Math.sin(heart.sway) * heart.wide, heart.y, 100, seconds));
         context.rotate(Math.sin(heart.sway) * 0.2);
         context.scale(heart.scale, heart.scale);
         context.fillStyle = heart.color;
@@ -202,7 +211,7 @@ Object.assign(faceitBg, (() => {
   }
 
   function fireflies(context, size) {
-    const all = Array.from({ length: 34 }, () => ({
+    const all = Array.from({ length: few(size, 34) }, () => ({
       x: random(0, size.width), y: random(0, size.height), turn: random(0, 6), speed: random(12, 32),
       blink: random(0, 6), pace: random(0.8, 2), radius: random(9, 17),
     }));
@@ -213,10 +222,11 @@ Object.assign(faceitBg, (() => {
         fly.x = (fly.x + Math.cos(fly.turn) * fly.speed * seconds + size.width) % size.width;
         fly.y = (fly.y + Math.sin(fly.turn) * fly.speed * seconds + size.height) % size.height;
         const strength = Math.max(0, Math.sin(fly.blink));
-        glow(context, fly.x, fly.y, fly.radius, '214, 255, 110', strength * 0.7);
+        const [x, y] = dodge(size, fly, fly.x, fly.y, 110, seconds);
+        glow(context, x, y, fly.radius, '214, 255, 110', strength * 0.7);
         context.fillStyle = `rgba(250, 255, 210, ${strength})`;
         context.beginPath();
-        context.arc(fly.x, fly.y, 1.7, 0, Math.PI * 2);
+        context.arc(x, y, 1.7, 0, Math.PI * 2);
         context.fill();
       }
     };
@@ -234,14 +244,15 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y: from(), radius: random(...radius), drift: random(...drift), rise: random(...rise),
       life, fade: random(...fade), color: pick(colors),
     });
-    const all = Array.from({ length: count }, () => make(random(0.1, 1)));
+    const all = Array.from({ length: few(size, count) }, () => make(random(0.1, 1)));
     return seconds => {
       for (const cloud of all) {
         cloud.life -= cloud.fade * seconds;
         if (cloud.life <= 0) Object.assign(cloud, make(1));
         cloud.x += cloud.drift * seconds;
         cloud.y -= cloud.rise * seconds;
-        glow(context, cloud.x, cloud.y, cloud.radius, cloud.color, Math.sin(cloud.life * Math.PI) * Math.min(0.6, strength * (0.6 + size.heat * 0.4)));
+        const [x, y] = dodge(size, cloud, cloud.x, cloud.y, cloud.radius + 50, seconds);
+        glow(context, x, y, cloud.radius, cloud.color, Math.sin(cloud.life * Math.PI) * Math.min(0.6, strength * (0.6 + size.heat * 0.4)));
       }
     };
   }
@@ -252,10 +263,10 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y: size.height + 5, vx: random(-25, 25), vy: random(-170, -70),
       life, fade: random(0.25, 0.5),
     });
-    const all = Array.from({ length: count * 3 }, () => make(random(0.1, 1)));
+    const all = Array.from({ length: few(size, count * 3) }, () => make(random(0.1, 1)));
     return seconds => {
       context.lineWidth = 2;
-      for (const spark of all.slice(0, count * size.heat)) {
+      for (const spark of all.slice(0, few(size, count * size.heat))) {
         spark.life -= spark.fade * seconds;
         if (spark.life <= 0) Object.assign(spark, make(1));
         spark.vy += 25 * seconds;
@@ -272,7 +283,7 @@ Object.assign(faceitBg, (() => {
 
   // Twinkling stars, down to a part of the window's height.
   function stars(context, size, count, part = 1) {
-    const all = Array.from({ length: count }, () => ({
+    const all = Array.from({ length: few(size, count) }, () => ({
       x: Math.random(), y: Math.random() * part, radius: random(0.6, 1.8), blink: random(0, 6), pace: random(0.5, 1.8),
     }));
     return seconds => {
@@ -306,7 +317,7 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y: size.height + random(20, 60), radius: random(24, 58), rise: random(70, 190),
       sway: random(0, 6), life, fade: random(0.6, 1.2),
     });
-    const flames = Array.from({ length: Math.ceil(size.width / 6) }, () => make(random(0.1, 1)));
+    const flames = Array.from({ length: few(size, size.width / 6) }, () => make(random(0.1, 1)));
     const burn = seconds => {
       context.globalCompositeOperation = 'lighter'; // flames on top of each other get brighter
       for (const flame of flames) {
@@ -316,7 +327,7 @@ Object.assign(faceitBg, (() => {
         flame.sway += 4 * seconds;
         const color = flame.life > 0.7 ? '255, 190, 80' : flame.life > 0.4 ? '255, 110, 25' : '190, 40, 15';
         context.save();
-        context.translate(flame.x + Math.sin(flame.sway) * 7, flame.y);
+        context.translate(...dodge(size, flame, flame.x + Math.sin(flame.sway) * 7, flame.y, 90, seconds));
         context.scale(0.6, 1.9); // a tall tongue instead of a round spot
         glow(context, 0, 0, flame.radius * (0.3 + flame.life * 0.7) * (0.6 + size.heat * 0.4), color, Math.min(1, flame.life * 1.3) * 0.3);
         context.restore();
@@ -332,10 +343,10 @@ Object.assign(faceitBg, (() => {
       x, y: Math.sqrt(Math.random()) * size.height, speed: random(220, 620), length: random(5, 24),
       sway: random(0, 6), seen: random(0.25, 0.8),
     });
-    const grains = Array.from({ length: 330 }, () => make(random(0, size.width)));
+    const grains = Array.from({ length: few(size, 330) }, () => make(random(0, size.width)));
     const drawGrains = seconds => {
       context.lineWidth = 1.4;
-      for (const grain of grains.slice(0, 110 * size.heat)) {
+      for (const grain of grains.slice(0, few(size, 110 * size.heat))) {
         grain.x += grain.speed * seconds;
         grain.sway += 2 * seconds;
         if (grain.x - grain.length > size.width) Object.assign(grain, make(-5));
@@ -403,7 +414,7 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y, radius: random(3, 11), rise: random(25, 70), sway: random(0, 6),
       pops: random(size.height * 0.35, size.height * 0.85),
     });
-    const bubbles = Array.from({ length: 30 }, () => make(random(size.height * 0.5, size.height)));
+    const bubbles = Array.from({ length: few(size, 30) }, () => make(random(size.height * 0.5, size.height)));
     const drawBubbles = seconds => {
       context.lineWidth = 1.5;
       for (const bubble of bubbles) {
@@ -413,6 +424,10 @@ Object.assign(faceitBg, (() => {
         if (left <= 0) Object.assign(bubble, make(size.height + 15));
         const seen = Math.max(0, Math.min(1, left));
         const x = bubble.x + Math.sin(bubble.sway) * 7;
+        if (hit(size, x, bubble.y, bubble.radius + 22)) {
+          bubble.pops = bubble.y; // it pops now
+          faceitBg.onTap('gas');
+        }
         context.strokeStyle = `rgba(190, 255, 110, ${seen * 0.75})`;
         context.fillStyle = `rgba(130, 230, 60, ${seen * 0.16})`;
         context.beginPath();
@@ -432,9 +447,10 @@ Object.assign(faceitBg, (() => {
   // Dark clouds along the top, rain, and lightning now and then. The window never flashes.
   function storm(context, size, settings, { rain = 130, clouds: count = 26, hasLightning = true } = {}) {
     const makeDrop = y => ({ x: random(0, size.width * 1.2), y, fall: random(620, 980), length: random(12, 26) });
-    const drops = Array.from({ length: rain }, () => makeDrop(random(-size.height, size.height)));
+    const drops = Array.from({ length: few(size, rain) }, () => makeDrop(random(-size.height, size.height)));
     let bolt = null; // { lines: [[points]], life }
     let untilNext = 2.5;
+    let rested = 0; // real seconds since the last strike, so clicks can't make it flash
 
     function makeLine(x, y, bottom, step) {
       const points = [[x, y]];
@@ -446,8 +462,9 @@ Object.assign(faceitBg, (() => {
       return points;
     }
 
-    function strike() {
-      const main = makeLine(random(size.width * 0.1, size.width * 0.9), 30, size.height * random(0.45, 0.75), 24);
+    function strike(x = random(size.width * 0.1, size.width * 0.9), bottom = size.height * random(0.45, 0.75)) {
+      const main = makeLine(x, 30, Math.max(260, bottom), 24);
+      rested = 0;
       const branch = pick(main.slice(3, -3));
       bolt = { lines: [main, makeLine(...branch, branch[1] + random(70, 150), 34)], life: 1 };
       // Often while a match is waiting, but about a second apart at any speed.
@@ -456,6 +473,11 @@ Object.assign(faceitBg, (() => {
 
     function drawBolt(seconds) {
       untilNext -= seconds;
+      rested += seconds / size.pace;
+      if (size.taps.length && rested > 0.9) {
+        strike(size.taps[0].x, size.taps[0].y);
+        faceitBg.onTap('storm');
+      }
       if (size.rush > 0.5) untilNext = Math.min(untilNext, 1.4 * size.pace);
       if (untilNext <= 0) strike();
       if (!bolt) return;
@@ -509,6 +531,10 @@ Object.assign(faceitBg, (() => {
       if (untilNext <= 0) {
         comet = { x: random(size.width * 0.3, size.width), y: random(0, size.height * 0.35), life: 1 };
         untilNext = random(4, 9) / size.heat ** 2;
+      }
+      if (size.taps.length) {
+        comet = { ...size.taps[0], life: 1 };
+        faceitBg.onTap('space');
       }
       if (!comet) return;
       comet.life -= 0.9 * seconds;
@@ -586,6 +612,7 @@ Object.assign(faceitBg, (() => {
     let santa = null;
     let untilSanta = 4;
     let trail = [];
+    const greet = poke(size, 'christmas', 1.5);
 
     function drawLights() {
       const spans = Math.ceil(size.width / SPAN);
@@ -681,9 +708,10 @@ Object.assign(faceitBg, (() => {
       }
     }
 
-    function drawSnowman() {
+    function drawSnowman(seconds) {
+      const hop = greet(seconds, 64, size.height - liftAt(64) - 65, 75);
       context.save();
-      context.translate(64, size.height - liftAt(64) + 8);
+      context.translate(64, size.height - liftAt(64) + 8 - Math.abs(Math.sin(hop * Math.PI * 3)) * 26 * hop);
       const round = (x, y, radius, colors) => {
         const fill = context.createRadialGradient(x - radius * 0.35, y - radius * 0.4, radius * 0.1, x, y, radius);
         colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color));
@@ -820,7 +848,7 @@ Object.assign(faceitBg, (() => {
       time += seconds;
       drawLights();
       drawPresents();
-      drawSnowman();
+      drawSnowman(seconds);
       moveSanta(seconds);
       trail = trail.filter(spark => (spark.life -= 0.7 * seconds) > 0);
       for (const spark of trail) {
@@ -838,7 +866,7 @@ Object.assign(faceitBg, (() => {
       x: random(0, size.width), y, fall: random(35, 85), sway: random(0, 6), wide: random(10, 35),
       turn: random(-0.4, 0.4), spin: random(-0.5, 0.5), big: random(20, 42),
     });
-    const all = Array.from({ length: 30 }, () => make(random(-size.height, size.height)));
+    const all = Array.from({ length: few(size, 30) }, () => make(random(-size.height, size.height)));
     const draw = big => {
       if (!image) {
         context.font = `${big}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
@@ -859,7 +887,7 @@ Object.assign(faceitBg, (() => {
         thing.turn += thing.spin * seconds;
         if (thing.y > size.height + 45) Object.assign(thing, make(-45));
         context.save();
-        context.translate(thing.x + Math.sin(thing.sway) * thing.wide, thing.y);
+        context.translate(...dodge(size, thing, thing.x + Math.sin(thing.sway) * thing.wide, thing.y, 100, seconds));
         context.rotate(thing.turn);
         draw(thing.big);
         context.restore();
@@ -871,7 +899,7 @@ Object.assign(faceitBg, (() => {
   function party(context, size) {
     const COLORS = ['#ffd166', '#ff5500', '#4cc9f0', '#7bd88f', '#f4a5ff', '#ffffff'];
     const drawFireworks = fireworks(context, size);
-    const pieces = Array.from({ length: 150 }, () => ({
+    const pieces = Array.from({ length: few(size, 150) }, () => ({
       x: random(0, size.width), y: random(-size.height * 0.9, -10), fall: random(170, 330), sway: random(0, 6),
       turn: random(0, 6), spin: random(-6, 6), wide: random(6, 11), high: random(9, 15), color: pick(COLORS),
     }));
@@ -898,41 +926,61 @@ Object.assign(faceitBg, (() => {
     drizzle, own: ownThings, party,
   };
 
+  // How often a scene is drawn, in frames a second: usually, and while you're in another window such as
+  // the game. In another tab the browser stops it.
+  const RATES = { usual: { here: 60, away: 20 }, light: { here: 30, away: 15 } };
+  const MAX_PIXELS = 1920 * 1080;    // larger windows are drawn at this size and stretched
+
   // Draws a scene on a canvas that fills the window until the returned function is called.
-  // settings are only needed for the theme 'own'. getMood returns { streak, isRushing }: wins in
-  // a row make it hotter, and it goes wild while isRushing.
-  function playScene(canvas, theme, speed, settings, getMood = () => ({ streak: 0, isRushing: false })) {
+  // settings are for the theme 'own' and the lighter mode. getMood returns { streak, isRushing, lead }:
+  // wins in a row make it hotter, it goes wild while isRushing, and lead, from -1 to 1, is how far
+  // your team is behind or ahead.
+  function playScene(canvas, theme, speed, settings = {}, getMood = () => ({ streak: 0, isRushing: false, lead: 0 })) {
     const context = canvas.getContext('2d');
-    const size = { width: 0, height: 0, heat: 1, rush: 0, pace: speed };
+    const size = { width: 0, height: 0, heat: 1, rush: 0, lead: 0, pace: speed, taps: [], amount: settings.light ? LIGHT_AMOUNT : 1 };
+    const unfollow = settings.playful === false ? () => {} : follow(size);
     const fit = () => {
       if (size.width === innerWidth && size.height === innerHeight) return;
-      size.width = canvas.width = innerWidth;
-      size.height = canvas.height = innerHeight;
+      size.width = innerWidth;
+      size.height = innerHeight;
+      const scale = Math.min(settings.light ? LIGHT_SCALE : 1, Math.sqrt(MAX_PIXELS / Math.max(1, size.width * size.height)));
+      canvas.width = Math.ceil(size.width * scale);
+      canvas.height = Math.ceil(size.height * scale);
+      context.scale(scale, scale); // the scenes keep measuring in the window's pixels
     };
     fit();
     const step = SCENES[theme](context, size, settings);
     let last = performance.now();
+    let due = last; // when the next frame is drawn
     let frame = requestAnimationFrame(function draw(now) {
       frame = requestAnimationFrame(draw);
+      if (now < due - 1) return;
+      const wait = 1000 / RATES[settings.light ? 'light' : 'usual'][document.hasFocus() ? 'here' : 'away'];
+      due = Math.max(due, now - wait) + wait;
       fit();
-      // At most 0.05 s at a time, so nothing jumps after the tab was in the background.
-      const passed = Math.min(0.05, Math.max(0, now - last) / 1000);
+      // At most 0.1 s at a time, so nothing jumps after the tab was in the background.
+      const passed = Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
-      const { streak, isRushing } = getMood();
+      const { streak, isRushing, lead } = getMood();
       size.rush += (isRushing - size.rush) * Math.min(1, passed * 4);
-      size.heat = Math.min(3, 1 + Math.min(streak, MAX_STREAK) * 0.2 + size.rush * 1.2);
-      size.pace = speed * (1 + size.rush);
+      size.lead += (lead - size.lead) * Math.min(1, passed);
+      size.heat = Math.min(3, Math.max(0.6, 1 + Math.min(streak, MAX_STREAK) * 0.2 + size.rush * 1.2 + size.lead * 0.8));
+      size.pace = speed * (1 + size.rush) * (1 + size.lead * 0.35);
       context.globalAlpha = 1;
       context.clearRect(0, 0, size.width, size.height);
       step(passed * size.pace);
+      size.taps.length = 0;
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      unfollow();
+    };
   }
 
   return {
-    currentTheme, mainTheme, currentThemes, themeOfMap, playScene, isDrawn: theme => theme in SCENES,
+    MAPS: Object.keys(MAP_THEMES), currentTheme, mainTheme, currentThemes, themeOfMap, playScene, isDrawn: theme => theme in SCENES,
     addScenes: scenes => Object.assign(SCENES, scenes),
     isMap: theme => Object.values(MAP_THEMES).includes(theme),
-    parts: { random, pick, glow, clouds, stars, together, molotov, sand, drizzle, fireflies, leaves, reactor }, // for maps.js
+    parts: { random, pick, few, glow, clouds, stars, together, molotov, sand, drizzle, fireflies, leaves, reactor }, // for maps.js
   };
 })());

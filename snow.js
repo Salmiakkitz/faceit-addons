@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  const { random, pick } = faceitBg.parts;
+  const { random, pick, few } = faceitBg.parts;
   const { unitOf, sprite, fade, box, line, disc, speckles } = faceitBg.paint;
 
   // From far away to close by. count is for a window of 1440 x 900.
@@ -126,7 +126,7 @@
       turn: random(0, 6), spin: random(-0.7, 0.7), sway: random(0, 6), shape: pick([0, 1, 2]),
     });
     const part = Math.max(0.5, Math.min(1.7, size.width * size.height / (1440 * 900)));
-    const flakes = DISTANCES.flatMap(kind => Array.from({ length: Math.round(kind.count * part) }, () => fresh(kind, random(-0.1, 1))));
+    const flakes = DISTANCES.flatMap(kind => Array.from({ length: few(size, kind.count * part) }, () => fresh(kind, random(-0.1, 1))));
     const sparkles = Array.from({ length: 34 }, () => ({ x: Math.random(), deep: random(0.12, 0.75), blink: random(0, 6), pace: random(0.5, 1.2) }));
     function drawFlakes(seconds, u) {
       const wind = 14 * Math.sin(time * 0.23) + 9 * Math.sin(time * 0.61 + 1) + size.rush * 50;
@@ -146,17 +146,18 @@
         if (flake.x < -0.03) flake.x += 1.06;
         if (flake.x > 1.03) flake.x -= 1.06;
         context.globalAlpha = kind.strength;
+        const [left, top] = faceitBg.dodge(size, flake, x, y, 90, seconds);
         if (kind.isCrystal) {
           const wide = radius * 2 * u;
           context.save();
-          context.translate(x, y);
+          context.translate(left, top);
           context.rotate(flake.turn);
           context.scale(0.72 + 0.28 * Math.cos(flake.sway * 0.8), 1); // it tumbles a little
           context.drawImage(pictures.crystals[flake.shape], -wide / 2, -wide / 2, wide, wide);
           context.restore();
         } else {
           const wide = radius * 3 * u;
-          context.drawImage(pictures.dot, x - wide / 2, y - wide / 2, wide, wide);
+          context.drawImage(pictures.dot, left - wide / 2, top - wide / 2, wide, wide);
         }
       }
       context.globalAlpha = 1;

@@ -3,18 +3,18 @@
                    "faceit-magnifier@addon.example":  {
                                                           "updates":  [
                                                                           {
-                                                                              "version":  "2.9.0",
+                                                                              "version":  "3.3.1",
                                                                               "update_link":  "https://salmiakkitz.github.io/faceit-addons/faceit-magnifier-firefox.xpi",
-                                                                              "update_hash":  "sha256:133e72fc17cff6def49c70d9023d10c1e7ee067640c6d01d61270f9f959ee6cc"
+                                                                              "update_hash":  "sha256:6a93e5535d989b9249636b487195220bbd9fb22e2c03ed90d0ca76a82de6ab8c"
                                                                           }
                                                                       ]
                                                       },
                    "faceit-forecast-info@addon.example":  {
                                                               "updates":  [
                                                                               {
-                                                                                  "version":  "3.1.0",
+                                                                                  "version":  "3.4.0",
                                                                                   "update_link":  "https://salmiakkitz.github.io/faceit-addons/faceit-forecast-info-firefox.xpi",
-                                                                                  "update_hash":  "sha256:58f4246c5030b95937510bb8eff21a28c042746c684ab2937fee9563dfaf3064"
+                                                                                  "update_hash":  "sha256:094fe2b9a308482e79eeac7f8658f6cf6735df16344e7d40301e672083f7878a"
                                                                               }
                                                                           ]
                                                           }

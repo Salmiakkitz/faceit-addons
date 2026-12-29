@@ -3,6 +3,7 @@
 (() => {
   'use strict';
 
+  const { hit, poke } = faceitBg;
   const { random, pick, glow, clouds, stars, together, molotov, sand, drizzle, fireflies, leaves, reactor } = faceitBg.parts;
   const {
     unitOf, backdrop, inUnits, direct, sprite, layer, fade, box, trace, shape, line, disc, rect, tone, bricks, streaks, plaster, planks, tiles,
@@ -19,6 +20,13 @@
     const u = unitOf(size);
     inUnits(context, size.height, u, () => draw(size.width / u, u));
   };
+
+  // A place in units as pixels of the page, for clicks: x, y and how far it reaches.
+  const spot = (size, x, y, reach) => {
+    const u = unitOf(size);
+    return [x * u, size.height + y * u, reach * u];
+  };
+  const wideOf = size => size.width / unitOf(size);
 
   // Low houses with flat roofs, for the distance.
   function town(c, W, low, high, colors) {
@@ -89,10 +97,13 @@
         barrel(t, W * 0.53 + 50, -2, 44, 66, '#9a4f32');
       }, { sun, ground: 0.35 });
     };
+    const knock = poke(size, 'dust2');
     const drawLight = seconds => {
       time += seconds;
+      const open = knock(seconds, ...spot(size, wideOf(size) * 0.75 + 4, -95, 110));
       live(context, size, W => {
         const light = 0.8 + 0.12 * Math.sin(time * 1.3);
+        if (open) glow(context, W * 0.75 + 4, -95, 170 + 240 * open, '255, 226, 160', open * 0.7);
         glow(context, W * 0.9, -800, 300, '255, 220, 145', 0.3);
         shape(context, fade(context, 0, -186, 0, 0, [`rgba(255, 238, 190, ${light})`, `rgba(255, 205, 120, ${light})`]), [[W * 0.75 - 15, 0], [W * 0.75 + 23, 5], [W * 0.75 + 23, -178], [W * 0.75 - 15, -186]]);
         glow(context, W * 0.75 + 4, -95, 170, '255, 214, 135', light * 0.5);
@@ -213,17 +224,21 @@
       }, { sun, ground: 0.35 });
     };
     const CLOTHES = ['200, 78, 62', '236, 222, 194', '62, 124, 160', '222, 160, 62', '236, 222, 194', '120, 70, 100'];
+    const blow = poke(size, 'mirage');
     const drawWashing = seconds => {
-      time += seconds;
+      const between = W => [W * 0.45, W * 0.735 - 292];
+      const [from, to] = between(wideOf(size));
+      const gust = blow(seconds, ...spot(size, (from + to) / 2, -185, Math.max(0, (to - from) / 2)));
+      time += seconds * (1 + gust * 4);
       live(context, size, W => {
-        const [left, right] = [W * 0.45, W * 0.735 - 292];
+        const [left, right] = between(W);
         if (right - left < 60) return;
         const sag = part => -236 + 34 * 4 * part * (1 - part);
         line(context, 'rgba(60, 35, 25, 0.9)', 1.5, Array.from({ length: 17 }, (_, i) => [left + (right - left) * i / 16, sag(i / 16)]));
         CLOTHES.forEach((color, i) => {
           const part = (i + 0.7) / (CLOTHES.length + 0.4);
           const [x, y, wide, high] = [left + (right - left) * part, sag(part), (right - left) / 8.5, 38 + (i * 7) % 14];
-          const wind = Math.sin(time * 2 + i) * 6 + 5;
+          const wind = Math.sin(time * 2 + i) * 6 + 5 + gust * 24;
           const curl = Math.sin(time * 3.1 + i * 2) * 4;
           context.beginPath();
           context.moveTo(x - wide / 2, y);
@@ -242,13 +257,112 @@
     return together(backdrop(context, size, paint), drawWashing, dust);
   }
 
+  // ---- Chickens, for Inferno and the theme "chickens". They run from a click. ----
+
+  function flock(context, size, count) {
+    const chickens = Array.from({ length: count }, () => ({
+      x: Math.random(), way: pick([-1, 1]), speed: random(18, 34), step: random(0, 6), stay: random(0, 3), scared: 0, brown: Math.random() < 0.4,
+    }));
+    const drawChicken = (chicken, seconds) => {
+      const [left, top, reach] = spot(size, chicken.x * wideOf(size), -40, 48);
+      const tap = hit(size, left, top, reach);
+      if (tap) {
+        Object.assign(chicken, { scared: 2.5, stay: -0.01, way: tap.x > left ? -1 : 1 });
+        faceitBg.onTap('chicken');
+      }
+      chicken.scared = Math.max(0, chicken.scared - seconds);
+      chicken.stay -= seconds;
+      const isWalking = chicken.stay < 0;
+      if (isWalking) {
+        const hurry = chicken.scared ? 9 : 1 + size.rush * 3;
+        chicken.x += chicken.way * chicken.speed * hurry * seconds / size.width;
+        chicken.step += (chicken.scared ? 22 : 9) * seconds;
+        if (chicken.stay < -5) Object.assign(chicken, { stay: random(1, 3), way: pick([-1, 1]) });
+      }
+      if (chicken.x < 0.01) chicken.way = 1;
+      if (chicken.x > 0.99) chicken.way = -1;
+      const peck = isWalking ? Math.abs(Math.sin(chicken.step)) * 2 : Math.max(0, Math.sin(chicken.stay * 7)) * 13;
+      const [light, middle, dark] = chicken.brown ? ['#d28a4e', '#a05c2c', '#5a2f14'] : ['#ffffff', '#e6dccb', '#a3917c'];
+      live(context, size, W => {
+        const c = context;
+        c.save();
+        c.translate(chicken.x * W, -8);
+        disc(c, 'rgba(0, 0, 0, 0.45)', 0, 1, 24, 4);
+        if (chicken.scared) c.translate(0, -Math.abs(Math.sin(chicken.step / 2)) * 20);
+        c.scale(chicken.way * 1.3, 1.3);
+        const swing = Math.sin(chicken.step) * 6;
+        for (const [from, to] of [[-2, -2 + swing], [5, 5 - swing]]) {
+          line(c, '#d99526', 2.2, [[from, -13], [(from + to) / 2 - 1, -7], [to, 0]]);
+          line(c, '#d99526', 1.6, [[to - 3, 0], [to + 5, 0]]);
+        }
+        [[-31, -44, dark], [-30, -37, middle], [-27, -49, light]].forEach(([x, y, color]) => { // the tail
+          c.fillStyle = color;
+          c.beginPath();
+          c.moveTo(-8, -26);
+          c.quadraticCurveTo(-22, y - 2, x, y);
+          c.quadraticCurveTo(-24, -26, -8, -16);
+          c.fill();
+        });
+        c.fillStyle = fade(c, 0, -40, 0, -9, [light, middle, dark]);
+        c.beginPath();
+        c.moveTo(-17, -24);
+        c.bezierCurveTo(-15, -6, 12, -6, 17, -20);
+        c.bezierCurveTo(20, -28, 17, -36 + peck, 21, -42 + peck);
+        c.bezierCurveTo(19, -52 + peck, 7, -51 + peck, 7, -42 + peck);
+        c.bezierCurveTo(6, -34, -4, -33, -17, -24);
+        c.fill();
+        c.fillStyle = middle;
+        c.beginPath(); // the wing
+        c.moveTo(-14, -24);
+        c.bezierCurveTo(-8, -33, 6, -31, 8, -23);
+        c.bezierCurveTo(4, -13, -8, -12, -14, -24);
+        c.fill();
+        for (const x of [-7, -2, 3]) line(c, dark, 0.9, [[x - 4, -22], [x + 1, -17]]);
+        c.fillStyle = '#d2301f';
+        c.beginPath();
+        for (const [x, y] of [[9, 51], [13, 54], [17, 52]]) c.arc(x, -y + peck, 3.3, 0, Math.PI * 2);
+        c.fill();
+        disc(c, '#d2301f', 20, -35 + peck, 2.2, 4.4);
+        shape(c, '#f0ab2e', [[20, -45 + peck], [30, -41 + peck], [20, -39 + peck]]);
+        disc(c, '#ffffff', 16, -44 + peck, 2.3);
+        disc(c, '#111111', 16.6, -44 + peck, 1.4);
+        c.restore();
+      });
+    };
+    return seconds => chickens.forEach(chicken => drawChicken(chicken, seconds));
+  }
+
+  // A flock along the bottom, with feathers in the air.
+  function chickens(context, size) {
+    const make = y => ({ x: Math.random(), y, fall: random(14, 34), sway: random(0, 6), wide: random(18, 46), scale: random(0.7, 1.4) });
+    const feathers = Array.from({ length: faceitBg.parts.few(size, 22) }, () => make(Math.random()));
+    const drawFeathers = seconds => {
+      for (const feather of feathers) {
+        feather.y += feather.fall * seconds / size.height;
+        feather.sway += 1.2 * seconds;
+        if (feather.y > 1.03) Object.assign(feather, make(-0.03));
+        const [x, y] = [feather.x * size.width + Math.sin(feather.sway) * feather.wide, feather.y * size.height];
+        context.save();
+        context.translate(...faceitBg.dodge(size, feather, x, y, 100, seconds));
+        context.rotate(Math.cos(feather.sway) * 0.9 + 0.6);
+        context.scale(feather.scale, feather.scale);
+        context.fillStyle = 'rgba(250, 244, 232, 0.85)';
+        context.beginPath();
+        context.moveTo(0, -13);
+        context.quadraticCurveTo(7, -3, 0, 11);
+        context.quadraticCurveTo(-7, -3, 0, -13);
+        context.fill();
+        line(context, 'rgba(120, 105, 85, 0.8)', 1, [[0, -9], [0, 16]]);
+        context.restore();
+      }
+    };
+    return together(drawFeathers, flock(context, size, 11));
+  }
+
   // ---- Inferno: the village with its church bell, fire, and the chickens ----
 
   function inferno(context, size) {
     let time = 0;
-    const chickens = Array.from({ length: 4 }, () => ({
-      x: Math.random(), way: pick([-1, 1]), speed: random(18, 34), step: random(0, 6), stay: random(0, 3), brown: Math.random() < 0.4,
-    }));
     const CHURCH = 0.75;
     const house = (c, x, wide, high, color) => {
       solid(c, rect(x, 0, wide, high), color, plaster('#9c6040'));
@@ -309,12 +423,14 @@
         crate(t, W * 0.45 + 58, -8, 54);
       }, { sun: fire, ground: 0.2 });
     };
+    const pull = poke(size, 'inferno');
     const drawBell = seconds => {
-      time += seconds;
+      const ringing = pull(seconds, ...spot(size, wideOf(size) * CHURCH + 62, -320, 60));
+      time += seconds * (1 + ringing * 1.4);
       live(context, size, W => {
         context.save();
         context.translate(W * CHURCH + 62, -352);
-        context.rotate(Math.sin(time * 2.4) * 0.42);
+        context.rotate(Math.sin(time * 2.4) * (0.42 + ringing * 0.45));
         context.beginPath();
         context.moveTo(-9, 8);
         context.bezierCurveTo(-17, 18, -15, 42, -29, 56);
@@ -329,67 +445,7 @@
         context.restore();
       });
     };
-    const drawChicken = (chicken, seconds) => {
-      chicken.stay -= seconds;
-      const isWalking = chicken.stay < 0;
-      if (isWalking) {
-        chicken.x += chicken.way * chicken.speed * (1 + size.rush * 3) * seconds / size.width;
-        chicken.step += 9 * seconds;
-        if (chicken.stay < -5) Object.assign(chicken, { stay: random(1, 3), way: pick([-1, 1]) });
-      }
-      if (chicken.x < 0.01) chicken.way = 1;
-      if (chicken.x > 0.99) chicken.way = -1;
-      const peck = isWalking ? Math.abs(Math.sin(chicken.step)) * 2 : Math.max(0, Math.sin(chicken.stay * 7)) * 13;
-      const [light, middle, dark] = chicken.brown ? ['#d28a4e', '#a05c2c', '#5a2f14'] : ['#ffffff', '#e6dccb', '#a3917c'];
-      live(context, size, W => {
-        const c = context;
-        c.save();
-        c.translate(chicken.x * W, -8);
-        disc(c, 'rgba(0, 0, 0, 0.45)', 0, 1, 24, 4);
-        c.scale(chicken.way * 1.3, 1.3);
-        const swing = Math.sin(chicken.step) * 6;
-        for (const [from, to] of [[-2, -2 + swing], [5, 5 - swing]]) {
-          line(c, '#d99526', 2.2, [[from, -13], [(from + to) / 2 - 1, -7], [to, 0]]);
-          line(c, '#d99526', 1.6, [[to - 3, 0], [to + 5, 0]]);
-        }
-        [[-31, -44, dark], [-30, -37, middle], [-27, -49, light]].forEach(([x, y, color]) => { // the tail
-          c.fillStyle = color;
-          c.beginPath();
-          c.moveTo(-8, -26);
-          c.quadraticCurveTo(-22, y - 2, x, y);
-          c.quadraticCurveTo(-24, -26, -8, -16);
-          c.fill();
-        });
-        c.fillStyle = fade(c, 0, -40, 0, -9, [light, middle, dark]);
-        c.beginPath();
-        c.moveTo(-17, -24);
-        c.bezierCurveTo(-15, -6, 12, -6, 17, -20);
-        c.bezierCurveTo(20, -28, 17, -36 + peck, 21, -42 + peck);
-        c.bezierCurveTo(19, -52 + peck, 7, -51 + peck, 7, -42 + peck);
-        c.bezierCurveTo(6, -34, -4, -33, -17, -24);
-        c.fill();
-        c.fillStyle = middle;
-        c.beginPath(); // the wing
-        c.moveTo(-14, -24);
-        c.bezierCurveTo(-8, -33, 6, -31, 8, -23);
-        c.bezierCurveTo(4, -13, -8, -12, -14, -24);
-        c.fill();
-        for (const x of [-7, -2, 3]) line(c, dark, 0.9, [[x - 4, -22], [x + 1, -17]]);
-        c.fillStyle = '#d2301f';
-        c.beginPath();
-        for (const [x, y] of [[9, 51], [13, 54], [17, 52]]) c.arc(x, -y + peck, 3.3, 0, Math.PI * 2);
-        c.fill();
-        disc(c, '#d2301f', 20, -35 + peck, 2.2, 4.4);
-        shape(c, '#f0ab2e', [[20, -45 + peck], [30, -41 + peck], [20, -39 + peck]]);
-        disc(c, '#ffffff', 16, -44 + peck, 2.3);
-        disc(c, '#111111', 16.6, -44 + peck, 1.4);
-        c.restore();
-      });
-    };
-    return together(
-      backdrop(context, size, paint), drawBell, molotov(context, size),
-      seconds => chickens.forEach(chicken => drawChicken(chicken, seconds)),
-    );
+    return together(backdrop(context, size, paint), drawBell, molotov(context, size), flock(context, size, 4));
   }
 
   // ---- Nuke: the theme "reactor" from themes.js, with cooling towers behind it ----
@@ -412,11 +468,14 @@
         t.restore();
       }
     }, { haze: 'rgba(40, 72, 98, 0.25)', sun: { x: 0.75, y: 0, color: '70, 170, 255', strength: 0.4, reach: 700 } });
+    const alarms = TOWERS.map(() => poke(size, 'reactor', 4));
     const drawSteam = seconds => {
       time += seconds;
       live(context, size, W => TOWERS.forEach(({ x, scale, puffs }, i) => {
+        const alarm = alarms[i](seconds, ...spot(size, W * x, -200 * scale, 190 * scale));
+        if (alarm) glow(context, W * x, -388 * scale, 260 * scale, '255, 60, 45', alarm * (0.3 + 0.25 * Math.sin(alarm * 25)));
         for (const puff of puffs) {
-          puff.age += 0.055 * seconds;
+          puff.age += 0.055 * (1 + alarm * 6) * seconds;
           if (puff.age > 1) Object.assign(puff, { age: 0, side: random(-1, 1) });
           const { age, side } = puff;
           glow(context, W * x + (side * 42 + age * 120) * scale, (-385 - age * 260) * scale, (48 + age * 120) * scale,
@@ -560,7 +619,9 @@
       const u = unitOf(size);
       if (sprites?.u !== u) sprites = { u, list: cars.map(({ color }) => makeCar(u, color)) };
       live(context, size, W => cars.forEach((car, i) => {
-        car.x += car.way * car.speed * seconds / size.width;
+        car.honk ??= poke(size, 'overpass', 2.5);
+        const hurry = car.honk(seconds, ...spot(size, car.x * W, -DECK - 54, 52));
+        car.x += car.way * car.speed * (1 + hurry * 4) * seconds / size.width;
         if (car.x > 1.1 || car.x < -0.1) car.x = car.way > 0 ? -0.1 : 1.1;
         const [x, y] = [car.x * W, -DECK - 38];
         context.save();
@@ -590,6 +651,7 @@
     const ENGINE = 300;
     const LENGTH = WAGON * COLORS.length + ENGINE;
     let x = 260; // the front of the engine
+    let hurry = 0; // right after a click on it
     let time = 0;
     let sprites = null;
 
@@ -725,7 +787,13 @@
       time += seconds;
       const u = unitOf(size);
       if (sprites?.u !== u) sprites = { u, engine: makeEngine(u), wagons: COLORS.map((color, i) => makeWagon(u, color, i)) };
-      x += (150 + size.rush * 200) * seconds;
+            const isHit = size.taps.some(tap => tap.x / u < x && tap.x / u > x - LENGTH && (tap.y - size.height) / u > -225 && (tap.y - size.height) / u < -25);
+      if (isHit) {
+        hurry = 1;
+        faceitBg.onTap('train');
+      }
+      hurry = Math.max(0, hurry - seconds / 4);
+      x += (150 + size.rush * 200 + hurry * 380) * seconds;
       if (x - LENGTH > size.width / u + 700) x = 0; // with a pause between two trains
       live(context, size, W => {
         const isPassing = x - LENGTH < W * 0.42 && x > W * 0.22;
@@ -825,14 +893,16 @@
         for (let i = 0; i < 5; i++) solid(t, rect(W * 0.095, -46 - i * 9, 128, 8), i % 2 ? '#b58a55' : '#a47844', planks(128));
       }, { sun, ground: 0.3 });
     };
+    const shove = poke(size, 'vertigo', 5);
     const drawLoad = seconds => {
       time += seconds;
+      const swing = shove(seconds, ...spot(size, wideOf(size) * (0.62 + 0.06 * Math.sin(time * 0.16)), -375, 125));
       live(context, size, W => {
         const mast = W * 0.86;
         context.save();
         context.translate(W * (0.62 + 0.06 * Math.sin(time * 0.16)), -650);
         box(context, '#4c555b', -17, -3, 34, 12);
-        context.rotate(Math.sin(time * 0.9) * (0.045 + size.rush * 0.08));
+        context.rotate(Math.sin(time * 0.9) * (0.045 + size.rush * 0.08) + Math.sin(swing * 14) * 0.3 * swing);
         for (const x of [-5, 5]) line(context, '#2b3338', 1.8, [[x, 6], [x * 0.6, 196]]);
         shape(context, YELLOW, [[-11, 192], [11, 192], [8, 218], [-8, 218]]);
         context.strokeStyle = '#30383c';
@@ -923,11 +993,14 @@
         }
       }, { ground: 0.65 });
     };
+    const wake = poke(size, 'ancient');
     const drawLight = seconds => {
       time += seconds;
+      const woken = wake(seconds, ...spot(size, wideOf(size) * TEMPLE, -376, 95));
       live(context, size, (W, u) => {
         const x = W * TEMPLE;
-        const light = Math.min(1, 0.7 + 0.2 * Math.sin(time * 1.1) + size.rush * 0.2);
+        const light = Math.min(1, 0.7 + 0.2 * Math.sin(time * 1.1) + size.rush * 0.2 + woken * 0.3);
+        if (woken) glow(context, x, -376, 190 + 330 * woken, '110, 255, 220', woken * 0.6);
         box(context, fade(context, 0, -422, 0, -336, [`rgba(35, 170, 145, ${light})`, `rgba(165, 255, 232, ${light})`]), x - 28, -422, 56, 86);
         glow(context, x, -376, 190, '60, 235, 200', light * 0.5);
         shape(context, fade(context, 0, -336, 0, -150, [`rgba(110, 255, 225, ${light * 0.4})`, 'rgba(110, 255, 225, 0)']), [[x - 28, -336], [x + 28, -336], [x + 62, -150], [x - 62, -150]]);
@@ -1069,12 +1142,15 @@
         pebbles(t, 0, 0, W, 16, 240, ['#c79a58', '#94703d', '#745429']);
       }, { sun: { x: 0.5, y: -120, color: '255, 200, 110', strength: 0.16, reach: W * 0.6 }, ground: 0.4 });
     };
+    const calls = STATUES.map(() => poke(size, 'anubis'));
     const drawEyes = seconds => {
       time += seconds;
       live(context, size, W => {
-        const light = Math.min(1, 0.72 + 0.25 * Math.sin(time * 1.2) + size.rush * 0.3);
-        for (const place of STATUES) {
+        STATUES.forEach((place, i) => {
+          const awake = calls[i](seconds, ...spot(size, place[0] > 0 ? place[0] : W + place[0], BASE - 140, 165));
+          const light = Math.min(1, 0.72 + 0.25 * Math.sin(time * 1.2) + size.rush * 0.3 + awake * 0.4);
           statue(context, W, place, () => {
+            if (awake) glow(context, 79, -116, 44 + 130 * awake, '255, 205, 80', awake * 0.8);
             glow(context, 79, -116, 44, '255, 196, 60', light * 0.75);
             context.fillStyle = `rgba(255, 240, 175, ${light})`;
             context.beginPath();
@@ -1083,7 +1159,7 @@
             context.quadraticCurveTo(78, -110, 68, -115);
             context.fill();
           });
-        }
+        });
       });
     };
     const dust = clouds(context, size, {
@@ -1098,7 +1174,7 @@
   function cache(context, size) {
     let time = 0;
     const SIGN = [0.19, -150];
-    const specks = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), fall: random(12, 34), sway: random(0, 6), radius: random(1, 2.6) }));
+    const specks = Array.from({ length: faceitBg.parts.few(size, 60) }, () => ({ x: Math.random(), y: Math.random(), fall: random(12, 34), sway: random(0, 6), radius: random(1, 2.6) }));
     const paint = (c, e) => {
       const { W } = e;
       const sign = { x: SIGN[0], y: SIGN[1], color: '190, 240, 70', strength: 0.3, reach: 300 };
@@ -1163,11 +1239,14 @@
         for (const [dx, high] of [[0, 62], [44, 62], [90, 58]]) barrel(t, W * 0.58 + dx, -5, 40, high, '#c9a324', true);
       }, { sun: sign, ground: 0.3 });
     };
+    const touch = poke(size, 'cache');
     const drawSign = seconds => {
       time += seconds;
+      const leak = touch(seconds, ...spot(size, wideOf(size) * SIGN[0], SIGN[1], 85));
       live(context, size, W => {
         const [x, y] = [W * SIGN[0], SIGN[1]];
-        const light = Math.min(1, 0.68 + 0.2 * Math.sin(time * 1.4) + size.rush * 0.3);
+        const light = Math.min(1, 0.68 + 0.2 * Math.sin(time * 1.4) + size.rush * 0.3 + leak * 0.3);
+        if (leak) glow(context, x, y, 230 + 300 * leak, '190, 255, 60', leak * 0.65);
         glow(context, x, y, 230, '185, 240, 55', light * 0.42);
         trefoil(context, x, y, 74, `rgba(150, 205, 40, ${light})`);
         trefoil(context, x, y, 69, `rgba(222, 255, 120, ${light})`);
@@ -1184,5 +1263,5 @@
     return together(backdrop(context, size, paint), drawSign, gas);
   }
 
-  faceitBg.addScenes({ dust2, mirage, inferno, reactor: nuke, overpass, train, vertigo, ancient, anubis, cache });
+  faceitBg.addScenes({ dust2, mirage, inferno, reactor: nuke, overpass, train, vertigo, ancient, anubis, cache, chickens });
 })();
